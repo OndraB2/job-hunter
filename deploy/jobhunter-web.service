@@ -1,0 +1,16 @@
+[Unit]
+Description=Job Hunter – webové UI
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=__USER__
+WorkingDirectory=__DIR__
+# jen localhost – ven to pouští `tailscale serve`, veřejně web dostupný není
+# 1 worker: stav běžícího scrapingu je v paměti procesu
+ExecStart=__DIR__/.venv/bin/gunicorn --workers 1 --threads 4 --bind 127.0.0.1:5000 app:app
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Job Hunter</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Job Hunter</h1>
+    <p class="muted">
+      {{ stats.total }} nabídek v DB
+      {% for s, n in stats.by_source.items() %}· {{ sources.get(s, s) }} {{ n }}{% endfor %}
+      {% if stats.last_run %}<br>Poslední běh: {{ stats.last_run.started_at.replace('T', ' ') }}
+        {% if stats.last_run.summary %}— {{ stats.last_run.summary }}{% endif %}{% endif %}
+    </p>
+  </div>
+  <form method="post" action="{{ url_for('scrape') }}" class="scrape">
+    <button type="submit" id="scrape-btn" {% if state.running %}disabled{% endif %}>
+      {% if state.running %}Probíhá scraping…{% else %}Spustit scraping{% endif %}
+    </button>
+    <span id="scrape-msg" class="muted small">{% if state.running %}{{ state.message }}{% endif %}</span>
+  </form>
+</header>
+
+<form class="filters" method="get">
+  <input type="search" name="q" value="{{ f.q }}" placeholder="Hledat (název, firma, město, popis)…">
+  <select name="tech">
+    <option value="">Všechny technologie</option>
+    {% for t in techs %}<option value="{{ t }}" {% if f.tech == t %}selected{% endif %}>{{ t }}</option>{% endfor %}
+  </select>
+  <select name="role">
+    <option value="">Všechny role</option>
+    {% for r in roles %}<option value="{{ r }}" {% if f.role == r %}selected{% endif %}>{{ r }}</option>{% endfor %}
+  </select>
+  <select name="source">
+    <option value="">Všechny zdroje</option>
+    {% for k, label in sources.items() %}<option value="{{ k }}" {% if f.source == k %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <select name="days">
+    {% for d, label in [(0, 'Kdykoliv'), (1, 'Nové za 24 h'), (3, 'Nové za 3 dny'), (7, 'Nové za týden'), (30, 'Nové za měsíc')] %}
+      <option value="{{ d }}" {% if f.days == d %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <select name="status">
+    <option value="">Neskryté</option>
+    <option value="starred" {% if f.status == 'starred' %}selected{% endif %}>★ Zajímavé</option>
+    <option value="hidden" {% if f.status == 'hidden' %}selected{% endif %}>Skryté</option>
+  </select>
+  <select name="sort">
+    <option value="new" {% if f.sort == 'new' %}selected{% endif %}>Nejnovější</option>
+    <option value="score" {% if f.sort == 'score' %}selected{% endif %}>Relevance</option>
+    <option value="company" {% if f.sort == 'company' %}selected{% endif %}>Firma</option>
+  </select>
+  <select name="mode">
+    {% for v, label in [('', 'Jakýkoliv režim'), ('remote', 'Remote'), ('remote_hybrid', 'Remote nebo hybrid'), ('hybrid', 'Hybrid'), ('onsite', 'On-site'), ('unknown', 'Neuvedeno')] %}
+      <option value="{{ v }}" {% if f.mode == v %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <label title="Zobrazit i nabídky, kde je technologie jen okrajově zmíněná"><input type="checkbox" name="weak" value="1" {% if f.weak %}checked{% endif %}> I slabé shody</label>
+  <button type="submit">Filtrovat</button>
+  <a href="{{ url_for('index') }}" class="muted small">reset</a>
+</form>
+
+<p class="muted small count">Zobrazeno {{ jobs|length }} nabídek</p>
+
+<ul class="jobs">
+{% for j in jobs %}
+  <li class="job {% if j.status == 'starred' %}starred{% endif %}" data-id="{{ j.id }}">
+    <div class="main">
+      <div class="title-row">
+        <a class="title" href="{{ j.url }}" target="_blank" rel="noopener">{{ j.title }}</a>
+        <span class="modes">
+          {% for m in j.modes %}<span class="mode mode-{{ m }}">{{ mode_labels[m] }}</span>{% else %}<span class="mode mode-unknown" title="Režim práce se nepodařilo zjistit">?</span>{% endfor %}
+        </span>
+      </div>
+      <div class="meta">
+        <strong>{{ j.company or '—' }}</strong>
+        {% if j.location %}· {{ j.location }}{% endif %}
+        {% if j.salary %}· <span class="salary">{{ j.salary }}</span>{% endif %}
+      </div>
+      <div class="tags">
+        <span class="pill role">{{ j.role }}</span>
+        {% for t in j.tags.strip(',').split(',') if t %}
+          <a href="?tech={{ t }}" class="pill {% if t in primary %}primary{% endif %}">{{ t }}</a>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="side">
+      <span class="src">{{ sources.get(j.source, j.source) }}{% for a in j.also %} + <a href="{{ a.url }}" target="_blank" rel="noopener">{{ sources.get(a.source, a.source) }}</a>{% endfor %}</span>
+      <span class="muted small" title="Poprvé viděno">{{ j.first_seen[:10] }}</span>
+      <span class="muted small" title="Skóre relevance">skóre {{ j.score }}</span>
+      <div class="actions">
+        <button class="act" data-status="{{ '' if j.status == 'starred' else 'starred' }}" title="Zajímavé">{{ '★' if j.status == 'starred' else '☆' }}</button>
+        <button class="act" data-status="{{ '' if j.status == 'hidden' else 'hidden' }}" title="{{ 'Obnovit' if j.status == 'hidden' else 'Skrýt' }}">{{ '↺' if j.status == 'hidden' else '✕' }}</button>
+      </div>
+    </div>
+  </li>
+{% else %}
+  <li class="empty">Žádné nabídky. Zkus upravit filtry nebo spustit scraping.</li>
+{% endfor %}
+</ul>
+
+<script>
+document.querySelectorAll('.act').forEach(btn => btn.addEventListener('click', async () => {
+  const li = btn.closest('.job');
+  const body = new URLSearchParams({status: btn.dataset.status});
+  await fetch(`/jobs/${li.dataset.id}/status`, {method: 'POST', body, headers: {'X-Requested-With': 'fetch'}});
+  if (btn.dataset.status === 'hidden' || btn.textContent === '↺') li.remove(); else location.reload();
+}));
+
+{% if state.running %}
+const poll = setInterval(async () => {
+  const s = await (await fetch('/scrape/status')).json();
+  document.getElementById('scrape-msg').textContent = s.message;
+  if (!s.running) { clearInterval(poll); location.reload(); }
+}, 2000);
+{% endif %}
+</script>
+</body>
+</html>
