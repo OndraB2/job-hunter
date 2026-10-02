@@ -86,20 +86,24 @@ dostupné **jen z tvých zařízení v Tailscale síti**, s HTTPS, veřejně ne.
 
 Požadavky: Debian/Ubuntu se systemd, Python 3.10+, uživatel se `sudo`.
 
-**1. Nahrát kód** (z lokálního počítače; `--exclude data` vynech, pokud chceš přenést i DB
-s ★/skrytými nabídkami):
+**1. Stáhnout kód na server:**
 
 ```bash
-rsync -av --exclude .venv --exclude __pycache__ --exclude data \
-  ~/Documents/ai/job-hunter/ uzivatel@vps:~/job-hunter/
+ssh uzivatel@vps
+git clone git@github.com:OndraB2/job-hunter.git ~/job-hunter
 ```
+
+(Server potřebuje přístup k repu – u privátního repa přidej SSH klíč serveru jako
+[deploy key](https://github.com/OndraB2/job-hunter/settings/keys).)
 
 **2. Instalace na serveru:**
 
 ```bash
-ssh uzivatel@vps
 cd ~/job-hunter && bash deploy/install.sh
 ```
+
+Chceš přenést i lokální DB (★/skryté nabídky)? Po instalaci z notebooku:
+`scp ~/Documents/ai/job-hunter/data/jobs.sqlite3 uzivatel@vps:~/job-hunter/data/`
 
 Skript vytvoří venv, nainstaluje závislosti a systemd služby, nainstaluje Tailscale
 (při prvním běhu vypíše odkaz pro přihlášení serveru do tvého účtu) a zapne `tailscale serve`.
@@ -108,7 +112,7 @@ hlásí, že HTTPS není povolené, potvrď odkaz, který vypíše (zapne HTTPS 
 
 **3. Na notebooku/mobilu** nainstaluj Tailscale, přihlas se stejným účtem a otevři adresu z kroku 2.
 
-**Aktualizace kódu:** znovu `rsync` (krok 1) a `bash deploy/install.sh`.
+**Aktualizace kódu:** `cd ~/job-hunter && git pull && bash deploy/install.sh`
 
 **Užitečné příkazy na serveru:**
 
