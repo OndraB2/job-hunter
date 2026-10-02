@@ -84,7 +84,8 @@ Web poběží jako systemd služba (gunicorn na `127.0.0.1:5000`), scraping pře
 (pracovní dny 7, 10, 13, 16, 19 h, víkend 10 h). Ven ho pouští `tailscale serve` – UI je
 dostupné **jen z tvých zařízení v Tailscale síti**, s HTTPS, veřejně ne.
 
-Požadavky: Debian/Ubuntu se systemd, Python 3.10+, uživatel se `sudo`.
+Požadavky: Debian/Ubuntu se systemd, Python 3.10+, root nebo uživatel se `sudo`.
+Když je port 5000 obsazený jinou aplikací, skript to ohlásí – pak `PORT=5050 bash deploy/install.sh`.
 
 **1. Stáhnout kód na server:**
 
