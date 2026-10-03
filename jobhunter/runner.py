@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Callable
 
 import config
-from . import db
+from . import ai, db
 from .http import Http
 from .matcher import analyze
 from .models import Job
@@ -61,10 +61,12 @@ def run(sources: list[str] | None = None, queries: list[str] | None = None,
         db.init()
         run_id = db.start_run()
         results = {}
+
+        def rep(msg):
+            state["message"] = msg
+            report(msg)
+
         for name in sources or list(SCRAPERS):
-            def rep(msg):
-                state["message"] = msg
-                report(msg)
             try:
                 results[name] = _scrape_source(name, queries or config.SEARCH_QUERIES, rep)
             except Exception as e:
@@ -74,6 +76,15 @@ def run(sources: list[str] | None = None, queries: list[str] | None = None,
         summary = "; ".join(
             f"{k}: {v['new_relevant']} nových relevantních / {v['found']} nalezeno" if "error" not in v
             else f"{k}: CHYBA {v['error']}" for k, v in results.items())
+        if ai.enabled():
+            try:
+                stats = ai.assess_pending(report=rep)
+                results["ai"] = stats
+                summary += f"; AI ohodnoceno {stats['assessed']}"
+            except Exception as e:
+                log.exception("AI hodnocení selhalo")
+                results["ai"] = {"error": str(e)}
+                summary += f"; AI CHYBA {e}"
         db.finish_run(run_id, summary)
         state["message"] = summary
         return results

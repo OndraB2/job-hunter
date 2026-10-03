@@ -34,6 +34,35 @@ Ve webu lze filtrovat podle technologie, role, zdroje, stáří, režimu práce,
 označit ★ (zajímavé) nebo skrýt ✕. Tlačítko **Spustit scraping** spustí stahování na pozadí.
 Stejná nabídka z Jobs.cz i Prace.cz se zobrazí jednou s odkazy na oba zdroje.
 
+## AI hodnocení relevance (OpenAI)
+
+Regexové skóre neumí rozlišit „Python je hlavní náplň“ od „Python výhodou“ ani poznat, že
+„Data Analyst s Pythonem“ není backend. Proto se nabídky, kde regex našel aspoň zmínku
+o hlavní technologii (skóre ≥ 4), pošlou OpenAI modelu spolu s tvým profilem. Výsledek:
+
+- **AI skóre 0–100** a verdikt *vhodné / možná / nevhodné* (štítek „AI 85“ u nabídky),
+- jestli je Python **nutnost / výhodou / okrajově**, skutečný typ role, seniorita,
+- **zdůvodnění česky** v 1–2 větách.
+
+Každá nabídka se hodnotí jen jednou (výsledek je v DB), na jeden běh max 150 nabídek
+(`AI_MAX_PER_RUN` v `config.py`). Ve webu filtr „AI: vhodné“ a řazení „AI relevance“.
+
+**Nastavení:**
+
+```bash
+cp .env.example .env          # doplň OPENAI_API_KEY (platform.openai.com → API keys)
+cp profile.example.md profile.md   # popiš, co hledáš a co ne – podle toho AI hodnotí
+python run_scrape.py --ai     # ohodnotit, co v DB už je (pak už automaticky po každém scrapingu)
+```
+
+- Model: `gpt-5.4-mini` (změna přes `OPENAI_MODEL` v `.env`). U modelů bez reasoningu
+  nastav `OPENAI_REASONING_EFFORT=` (prázdné).
+- Po změně `profile.md`: `python run_scrape.py --ai-redo` přehodnotí všechno.
+- `--limit N` omezí počet hodnocených nabídek (např. na vyzkoušení: `--ai --limit 5`).
+- Bez `OPENAI_API_KEY` vše funguje jako dřív, jen bez AI.
+- Spotřebované tokeny se vypíší na konci každého hodnocení – podle nich spočítáš cenu
+  (ceník: https://openai.com/api/pricing).
+
 ## Režim práce (Remote / Hybrid / On-site)
 
 U každé nabídky je štítek režimu, víc štítků = firma nabízí víc možností
@@ -64,6 +93,7 @@ run_scrape.py           CLI
 app.py                  Flask web
 deploy/                 systemd služby + timer, install.sh pro server
 jobhunter/
+  ai.py                 AI hodnocení relevance (OpenAI)
   db.py                 SQLite (data/jobs.sqlite3)
   matcher.py            tagování + skóre
   runner.py             orchestrace scrapingu

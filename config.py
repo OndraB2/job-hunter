@@ -1,7 +1,22 @@
 """Konfigurace job hunteru – uprav podle sebe."""
+import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
+
+
+def _load_dotenv(path: Path) -> None:
+    """Minimalistické načtení .env (KEY=VALUE); proměnné z prostředí mají přednost."""
+    if not path.exists():
+        return
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            key, value = line.split("=", 1)
+            os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+_load_dotenv(BASE_DIR / ".env")
 DB_PATH = BASE_DIR / "data" / "jobs.sqlite3"
 
 # Dotazy, které se pošlou do vyhledávání na každém portálu.
@@ -52,3 +67,13 @@ DETAIL_WORKERS = 4
 # Minimální skóre pro zobrazení ve webu (python v názvu = 10, jen v popisu = 4,
 # backend/fullstack role +8, obecný developer +4). Slabší shody jdou zobrazit přepínačem.
 MIN_SCORE = 8
+
+# --- AI hodnocení relevance (OpenAI) ---------------------------------------------
+# Klíč a model se berou z .env (OPENAI_API_KEY, OPENAI_MODEL). Bez klíče se AI přeskočí.
+AI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-5.4-mini")
+AI_REASONING_EFFORT = os.environ.get("OPENAI_REASONING_EFFORT", "low")  # "" = neposílat (ne-reasoning modely)
+AI_MIN_REGEX_SCORE = 4  # AI hodnotí jen nabídky, kde regex našel aspoň zmínku o hlavní technologii
+AI_MAX_PER_RUN = 150  # strop volání na jeden běh scrapingu (kontrola nákladů)
+AI_MAX_DESCRIPTION_CHARS = 8000  # delší popisy se zkrátí (typicky jde o patičky/benefity)
+AI_WORKERS = 4
+PROFILE_PATH = BASE_DIR / "profile.md"

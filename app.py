@@ -1,11 +1,12 @@
 #!/usr/bin/env python
 """Lokální web: python app.py → http://127.0.0.1:5000"""
+import json
 import logging
 
 from flask import Flask, jsonify, redirect, render_template, request, url_for
 
 import config
-from jobhunter import db, runner, workmode
+from jobhunter import ai, db, runner, workmode
 from jobhunter.scrapers import SCRAPERS
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -30,7 +31,8 @@ def merge_duplicates(rows) -> list[dict]:
     for r in rows:
         key = (r["title"].casefold().strip(), r["company"].casefold().strip())
         if key not in merged:
-            merged[key] = {**dict(r), "also": [], "modes": workmode.from_db(r["work_mode"])}
+            merged[key] = {**dict(r), "also": [], "modes": workmode.from_db(r["work_mode"]),
+                           "ai": json.loads(r["ai_data"]) if r["ai_data"] else None}
         else:
             merged[key]["also"].append({"source": r["source"], "url": r["url"]})
             merged[key]["modes"] = workmode.merge(merged[key]["modes"], workmode.from_db(r["work_mode"]))
@@ -46,17 +48,20 @@ def index():
         "q": request.args.get("q", "").strip(),
         "days": _int("days", 0),
         "mode": request.args.get("mode", ""),
+        "ai": request.args.get("ai", ""),
         "status": request.args.get("status", ""),
         "sort": request.args.get("sort", "new"),
         "weak": request.args.get("weak") == "1",
     }
     rows = db.query(tech=f["tech"], source=f["source"], role=f["role"], q=f["q"], days=f["days"],
-                    mode=f["mode"], status=f["status"], sort=f["sort"],
-                    min_score=1 if f["weak"] else config.MIN_SCORE)
+                    mode=f["mode"], ai=f["ai"], status=f["status"], sort=f["sort"],
+                    # při filtru podle AI rozhoduje AI, ne regexový práh
+                    min_score=1 if f["weak"] or f["ai"] in ("match", "maybe") else config.MIN_SCORE)
     jobs = merge_duplicates(rows)
     return render_template("index.html", jobs=jobs, f=f, techs=TECHS, roles=ROLES,
                            sources=SOURCE_LABELS, stats=db.stats(), state=runner.state,
-                           primary=set(config.PRIMARY_TECH), mode_labels=workmode.LABELS)
+                           primary=set(config.PRIMARY_TECH), mode_labels=workmode.LABELS,
+                           ai_enabled=ai.enabled())
 
 
 @app.post("/scrape")

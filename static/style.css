@@ -52,6 +52,11 @@ button:disabled { opacity: .6; cursor: progress; }
 .mode-remote { background: var(--remote-bg); color: var(--remote); }
 .mode-hybrid { background: var(--hybrid-bg); color: var(--hybrid); }
 .mode-onsite { background: var(--onsite-bg); color: var(--onsite); }
+.ai { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 6px; white-space: nowrap; }
+.ai-match { background: var(--remote-bg); color: var(--remote); }
+.ai-maybe { background: var(--hybrid-bg); color: var(--hybrid); }
+.ai-no { background: var(--onsite-bg); color: var(--muted); }
+.ai-reason { margin: 0 0 6px; font-size: 14px; }
 .mode-unknown { border: 1px dashed var(--border); color: var(--muted); font-weight: 400; }
 .side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; white-space: nowrap; }
 .src { font-size: 13px; font-weight: 500; }

@@ -51,7 +51,8 @@
   </select>
   <select name="sort">
     <option value="new" {% if f.sort == 'new' %}selected{% endif %}>Nejnovější</option>
-    <option value="score" {% if f.sort == 'score' %}selected{% endif %}>Relevance</option>
+    <option value="ai" {% if f.sort == 'ai' %}selected{% endif %}>AI relevance</option>
+    <option value="score" {% if f.sort == 'score' %}selected{% endif %}>Regex skóre</option>
     <option value="company" {% if f.sort == 'company' %}selected{% endif %}>Firma</option>
   </select>
   <select name="mode">
@@ -59,12 +60,17 @@
       <option value="{{ v }}" {% if f.mode == v %}selected{% endif %}>{{ label }}</option>
     {% endfor %}
   </select>
+  <select name="ai" title="AI hodnocení vůči tvému profilu">
+    {% for v, label in [('', 'AI: vše'), ('match', 'AI: vhodné'), ('maybe', 'AI: vhodné + možná'), ('no', 'AI: nevhodné'), ('pending', 'AI: nehodnoceno')] %}
+      <option value="{{ v }}" {% if f.ai == v %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
   <label title="Zobrazit i nabídky, kde je technologie jen okrajově zmíněná"><input type="checkbox" name="weak" value="1" {% if f.weak %}checked{% endif %}> I slabé shody</label>
   <button type="submit">Filtrovat</button>
   <a href="{{ url_for('index') }}" class="muted small">reset</a>
 </form>
 
-<p class="muted small count">Zobrazeno {{ jobs|length }} nabídek</p>
+<p class="muted small count">Zobrazeno {{ jobs|length }} nabídek{% if not ai_enabled %} · AI hodnocení vypnuté (chybí OPENAI_API_KEY v .env){% endif %}</p>
 
 <ul class="jobs">
 {% for j in jobs %}
@@ -72,6 +78,7 @@
     <div class="main">
       <div class="title-row">
         <a class="title" href="{{ j.url }}" target="_blank" rel="noopener">{{ j.title }}</a>
+        {% if j.ai %}<span class="ai ai-{{ j.ai_verdict }}" title="AI relevance vůči profilu">AI {{ j.ai_score }}</span>{% endif %}
         <span class="modes">
           {% for m in j.modes %}<span class="mode mode-{{ m }}">{{ mode_labels[m] }}</span>{% else %}<span class="mode mode-unknown" title="Režim práce se nepodařilo zjistit">?</span>{% endfor %}
         </span>
@@ -81,6 +88,11 @@
         {% if j.location %}· {{ j.location }}{% endif %}
         {% if j.salary %}· <span class="salary">{{ j.salary }}</span>{% endif %}
       </div>
+      {% if j.ai %}
+      <p class="ai-reason">{{ j.ai.reason }}
+        <span class="muted">· Python: {{ {'required': 'nutnost', 'nice_to_have': 'výhodou', 'marginal': 'okrajově', 'none': 'ne'}[j.ai.python_requirement] }}
+        · {{ j.ai.role_type }}{% if j.ai.seniority != 'unknown' %} · {{ j.ai.seniority }}{% endif %}</span></p>
+      {% endif %}
       <div class="tags">
         <span class="pill role">{{ j.role }}</span>
         {% for t in j.tags.strip(',').split(',') if t %}

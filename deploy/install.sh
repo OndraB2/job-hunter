@@ -36,6 +36,10 @@ echo "==> venv + závislosti"
 .venv/bin/pip install -q --upgrade pip
 .venv/bin/pip install -q -r requirements.txt
 mkdir -p data
+[ -f profile.md ] || cp profile.example.md profile.md
+if [ ! -f .env ]; then
+    echo "!! Chybí .env – AI hodnocení bude vypnuté. Vytvoř ho: cp .env.example .env a doplň OPENAI_API_KEY"
+fi
 
 echo "==> systemd služby"
 for unit in jobhunter-web.service jobhunter-scrape.service jobhunter-scrape.timer; do

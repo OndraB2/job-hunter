@@ -4,3 +4,4 @@ lxml>=5.0
 flask>=3.0
 pytest>=8.0
 gunicorn>=22.0
+openai>=2.0
