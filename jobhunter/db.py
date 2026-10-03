@@ -118,12 +118,12 @@ def rescore(analyze) -> int:
 
 
 def jobs_for_ai(min_score: int, limit: int, redo: bool = False) -> list[sqlite3.Row]:
-    """Nabídky k AI hodnocení – nejnovější první, jen ty, co regex označil jako relevantní."""
+    """Nabídky k AI hodnocení – nejrelevantnější (podle regexu) první."""
     where = "score >= ?" + ("" if redo else " AND ai_at IS NULL")
     with connect() as c:
         return c.execute(
             f"SELECT id, title, company, location, salary, work_mode, description FROM jobs"
-            f" WHERE {where} ORDER BY first_seen DESC LIMIT ?", (min_score, limit)).fetchall()
+            f" WHERE {where} ORDER BY score DESC, first_seen DESC LIMIT ?", (min_score, limit)).fetchall()
 
 
 def save_ai(job_id: int, score: int, verdict: str, data: str, model: str) -> None:
