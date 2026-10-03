@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Callable
 
 import config
-from . import ai, db
+from . import ai, db, workmode
 from .http import Http
 from .matcher import analyze
 from .models import Job
@@ -55,6 +55,35 @@ def _scrape_source(name: str, queries: list[str], report: Callable[[str], None])
         if db.upsert(job):
             relevant += job.score > 0
     return {"found": len(found), "new": len(new_jobs), "new_relevant": relevant}
+
+
+def refetch_details(sources: list[str] | None = None, report: Callable[[str], None] = print) -> dict:
+    """Znovu stáhne detail aktivních nabídek (např. po opravě scraperu). Změněné popisy
+    se přepočítají a AI je při dalším hodnocení ohodnotí znovu."""
+    db.init()
+    results = {}
+    for name in sources or list(SCRAPERS):
+        scraper = SCRAPERS[name](Http())
+        jobs = [Job(source=name, external_id=r["external_id"], title=r["title"], url=r["url"],
+                    company=r["company"], location=r["location"], salary=r["salary"],
+                    work_mode=workmode.from_db(r["work_mode"])) for r in db.active_jobs(name)]
+        report(f"{scraper.label}: znovu stahuji detail {len(jobs)} nabídek…")
+
+        def detail(job: Job) -> Job | None:
+            try:
+                scraper.fetch_detail(job)
+            except Exception as e:
+                log.info("%s: detail %s selhal: %s", name, job.url, e)
+                return None
+            return analyze(job, scraper.onsite_default)
+
+        with ThreadPoolExecutor(config.DETAIL_WORKERS) as pool:
+            done = [j for j in pool.map(detail, jobs) if j and j.description]
+        for job in done:
+            db.upsert(job)
+        results[name] = {"refetched": len(done), "failed": len(jobs) - len(done)}
+        report(f"{scraper.label}: {results[name]}")
+    return results
 
 
 def run(sources: list[str] | None = None, queries: list[str] | None = None,

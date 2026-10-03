@@ -86,11 +86,14 @@ def upsert(job: Job) -> bool:
             " description=CASE WHEN ?<>'' THEN ? ELSE description END,"
             " tags=CASE WHEN ?<>'' THEN ? ELSE tags END,"
             " role=CASE WHEN ?<>'' THEN ? ELSE role END, score=?,"
-            " salary=CASE WHEN ?<>'' THEN ? ELSE salary END"
+            " salary=CASE WHEN ?<>'' THEN ? ELSE salary END,"
+            # změnil se popis → AI hodnocení je zastaralé (SET vidí ještě starou hodnotu description)
+            " ai_at=CASE WHEN ?<>'' AND ?<>description THEN NULL ELSE ai_at END"
             " WHERE source=? AND external_id=?",
             (job.title, job.url, job.company, job.location, modes, ts,
              job.description, job.description, tags, tags, job.role, job.role, job.score,
              job.salary, job.salary,
+             job.description, job.description,
              job.source, job.external_id),
         )
         if cur.rowcount:
@@ -115,6 +118,14 @@ def rescore(analyze) -> int:
             tags = "," + ",".join(job.tags) + "," if job.tags else ""
             c.execute("UPDATE jobs SET tags=?, role=?, score=? WHERE id=?", (tags, job.role, job.score, r["id"]))
     return len(rows)
+
+
+def active_jobs(source: str, days: int = 14) -> list[sqlite3.Row]:
+    """Nabídky zdroje viděné v posledních `days` dnech (pro znovustažení detailu)."""
+    since = (datetime.now() - timedelta(days=days)).isoformat(timespec="seconds")
+    with connect() as c:
+        return c.execute("SELECT external_id, title, url, company, location, salary, work_mode FROM jobs"
+                         " WHERE source=? AND last_seen >= ?", (source, since)).fetchall()
 
 
 def jobs_for_ai(min_score: int, limit: int, redo: bool = False) -> list[sqlite3.Row]:

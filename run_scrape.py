@@ -13,6 +13,8 @@ def main() -> None:
     p.add_argument("--source", action="append", choices=list(SCRAPERS), help="zdroj (lze opakovat)")
     p.add_argument("--query", action="append", help="hledaný výraz (výchozí z config.py)")
     p.add_argument("--rescore", action="store_true", help="jen přepočítat skóre z DB (po změně config.py)")
+    p.add_argument("--refetch", action="store_true",
+                   help="znovu stáhnout detail aktivních nabídek (po opravě scraperu), pak AI")
     p.add_argument("--ai", action="store_true", help="jen AI hodnocení nehodnocených nabídek (bez scrapingu)")
     p.add_argument("--ai-redo", action="store_true", help="znovu AI ohodnotit vše (např. po změně profile.md)")
     p.add_argument("--limit", type=int, default=None, help="max počet nabídek pro --ai/--ai-redo")
@@ -23,6 +25,11 @@ def main() -> None:
     if args.rescore:
         db.init()
         print(f"Přepočítáno {db.rescore(analyze)} nabídek.")
+        return
+    if args.refetch:
+        runner.refetch_details(args.source)
+        if ai.enabled():
+            ai.assess_pending()
         return
     if args.ai or args.ai_redo:
         if not ai.enabled():

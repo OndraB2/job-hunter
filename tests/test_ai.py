@@ -68,3 +68,19 @@ def test_long_description_is_truncated(tmp_db, monkeypatch):
     text = ai._job_text({"title": "X", "company": "Y", "location": "", "work_mode": ",remote,",
                          "salary": "", "description": "a" * 500})
     assert "[…zkráceno]" in text and "Work mode (detected): remote" in text
+
+
+def test_changed_description_resets_ai(tmp_db):
+    client = SimpleNamespace(responses=FakeResponses())
+    ai.assess_pending(report=lambda m: None, assessor=ai.Assessor(client))
+    title_ai = lambda: {r["title"]: r["ai_score"] for r in db.query(min_score=1, active_days=0)}
+    assert title_ai()["Senior Python Developer"] == 100
+
+    same = Job(source="t", external_id="0", title="Senior Python Developer", url="u0",
+               description="Senior Python Developer popis", score=20)
+    db.upsert(same)  # stejný popis → hodnocení zůstává
+    assert [r["id"] for r in db.jobs_for_ai(4, 10)] == [4]  # jen dřív selhaná
+
+    same.description = "Úplně nový delší popis s Pythonem"
+    db.upsert(same)  # jiný popis → znovu do AI
+    assert {r["title"] for r in db.jobs_for_ai(4, 10)} == {"Senior Python Developer", "Rozbitá nabídka"}

@@ -31,6 +31,7 @@ python run_scrape.py                      # všechny zdroje, dotazy z config.py
 python run_scrape.py --source startupjobs # jen jeden zdroj (lze opakovat)
 python run_scrape.py --query vue          # vlastní dotaz (lze opakovat)
 python run_scrape.py --rescore            # přepočítat skóre po změně config.py (bez stahování)
+python run_scrape.py --refetch            # znovu stáhnout detaily aktivních nabídek (po opravě scraperu)
 
 python app.py                             # web na http://127.0.0.1:5000
 ```
