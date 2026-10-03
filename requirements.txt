@@ -1,4 +1,4 @@
-requests>=2.31
+httpx2>=2.0  # requests blokuje CloudFront na kariérních webech firem
 beautifulsoup4>=4.12
 lxml>=5.0
 flask>=3.0

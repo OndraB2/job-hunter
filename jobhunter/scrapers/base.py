@@ -13,6 +13,8 @@ class BaseScraper:
     # True = portál má strukturované pole pro práci z domova, takže když chybí a popis nic
     # nezmiňuje, jde nejspíš o práci v kanceláři
     onsite_default = False
+    # CSS selektory hlavního obsahu detailu (první, který obsahuje text, vyhrává)
+    detail_selectors: tuple[str, ...] = ("main", "article", "body")
 
     def __init__(self, http: Http):
         self.http = http
@@ -23,8 +25,15 @@ class BaseScraper:
 
     def fetch_detail(self, job: Job) -> Job:
         """Doplní popis nabídky. Výchozí: text hlavního obsahu stránky."""
-        html = self.http.get(job.url).text
-        job.description = html_to_text(html)
+        from . import careersite  # careersite importuje html_to_text odsud
+
+        resp = self.http.get(job.url)
+        # kariérní weby firem (firma.jobs.cz) renderují obsah JavaScriptem – v HTML je jen patička
+        if careersite.is_career_site(str(resp.url)):
+            job.description = careersite.fetch_description(self.http, str(resp.url), resp.text)
+            if job.description:
+                return job
+        job.description = html_to_text(resp.text, self.detail_selectors)
         return job
 
 

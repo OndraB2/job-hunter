@@ -3,7 +3,7 @@ from typing import Iterable
 from bs4 import BeautifulSoup
 
 import config
-from .base import BaseScraper, clean, html_to_text
+from .base import BaseScraper, clean
 from ..models import Job
 from ..workmode import detect
 
@@ -13,6 +13,7 @@ class JobsCzScraper(BaseScraper):
     label = "Jobs.cz"
     base = "https://www.jobs.cz"
     onsite_default = True  # štítek "práce z domova" je strukturované pole inzerátu
+    detail_selectors = ('[data-test="jd-body-richtext"]', "main", "article", '[class*="content" i]', "body")
 
     def search(self, query: str) -> Iterable[Job]:
         for page in range(1, config.MAX_PAGES + 1):
@@ -40,10 +41,3 @@ class JobsCzScraper(BaseScraper):
                 )
             if not cards or not soup.select_one(f'a[href*="page={page + 1}"]'):
                 break
-
-    def fetch_detail(self, job: Job) -> Job:
-        # detail je buď standardní jobs.cz stránka, nebo vlastní kariérní web firmy (*.jobs.cz)
-        html = self.http.get(job.url).text
-        job.description = html_to_text(html, ('[data-test="jd-body-richtext"]', "main", "article",
-                                              '[class*="content" i]', "body"))
-        return job

@@ -13,6 +13,7 @@ from .scrapers import SCRAPERS
 log = logging.getLogger(__name__)
 
 _lock = threading.Lock()
+MIN_DESCRIPTION = 200  # kratší uložený popis = detail se dřív nepodařilo stáhnout
 state = {"running": False, "message": ""}
 
 
@@ -29,10 +30,14 @@ def _scrape_source(name: str, queries: list[str], report: Callable[[str], None])
 
     known = db.known_descriptions(name)
     new_jobs = [j for jid, j in found.items() if jid not in known]
-    for jid in found.keys() & known.keys():  # už známé: bez stahování detailu, přepočet z uloženého popisu
-        job = found[jid]
-        job.description = known[jid]
-        db.upsert(analyze(job, scraper.onsite_default))
+    # detail stahujeme u nových nabídek a u známých, kterým se popis dřív nepodařilo získat
+    to_fetch = new_jobs + [j for jid, j in found.items()
+                           if jid in known and len(known[jid]) < MIN_DESCRIPTION]
+    for jid in found.keys() & known.keys():  # ostatní známé: přepočet z uloženého popisu
+        if len(known[jid]) >= MIN_DESCRIPTION:
+            job = found[jid]
+            job.description = known[jid]
+            db.upsert(analyze(job, scraper.onsite_default))
 
     def detail(job: Job) -> Job:
         if config.FETCH_DETAILS:
@@ -42,13 +47,13 @@ def _scrape_source(name: str, queries: list[str], report: Callable[[str], None])
                 log.info("%s: detail %s selhal: %s", name, job.url, e)
         return analyze(job, scraper.onsite_default)
 
-    report(f"{scraper.label}: stahuji detail {len(new_jobs)} nových nabídek…")
+    report(f"{scraper.label}: stahuji detail {len(to_fetch)} nabídek ({len(new_jobs)} nových)…")
     with ThreadPoolExecutor(config.DETAIL_WORKERS) as pool:
-        analyzed = list(pool.map(detail, new_jobs))
+        analyzed = list(pool.map(detail, to_fetch))
     relevant = 0
     for job in analyzed:
-        db.upsert(job)
-        relevant += job.score > 0
+        if db.upsert(job):
+            relevant += job.score > 0
     return {"found": len(found), "new": len(new_jobs), "new_relevant": relevant}
 
 

@@ -11,6 +11,11 @@ Nabídky ukládá do SQLite a zobrazuje v lokálním Flask webu s filtry.
 | Prace.cz | HTML výpis + detail nabídky |
 | Cocuma | HTML výpis + detail nabídky |
 
+Inzeráty z Jobs.cz/Prace.cz často vedou na kariérní web firmy (`firma.jobs.cz`), který popis
+načítá až JavaScriptem. Popis se proto bere přímo z jeho API (`jobhunter/scrapers/careersite.py`),
+jinak by nabídky bez Pythonu v názvu vypadly. Nabídkám, jejichž detail se nepodařilo stáhnout,
+se detail zkusí stáhnout znovu při dalším běhu.
+
 ## Instalace
 
 ```bash

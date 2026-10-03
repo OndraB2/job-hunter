@@ -60,7 +60,7 @@ ROLE_PATTERNS = [
 # Slušné crawlování
 REQUEST_DELAY = 0.7  # s mezi requesty na stejný web
 REQUEST_TIMEOUT = 20
-MAX_PAGES = 10  # max stránek výsledků na jeden dotaz
+MAX_PAGES = 20  # max stránek výsledků na jeden dotaz (Jobs.cz má ~30 nabídek na stránku)
 FETCH_DETAILS = True  # stahovat detail nové nabídky (popis) pro přesnější matching
 DETAIL_WORKERS = 4
 
