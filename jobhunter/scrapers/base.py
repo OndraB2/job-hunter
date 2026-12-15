@@ -38,23 +38,42 @@ class BaseScraper:
 
 
 _WS = re.compile(r"\s+")
+_SPACES = re.compile(r"[^\S\n]+")   # mezery a taby, ale ne konce řádků
+_BLANK_LINES = re.compile(r"\n{3,}")
+_SPACE_PUNCT = re.compile(r" +([,.;:!?])")   # get_text(" ") odděluje i ".", vznikne "bonusy ."
+# Značky, za kterými text pokračuje na novém řádku (odstavce, odrážky, nadpisy).
+_BLOCKS = ("br", "p", "li", "tr", "div", "section", "ul", "ol", "table",
+           "h1", "h2", "h3", "h4", "h5", "h6")
+_HEADINGS = ("h1", "h2", "h3", "h4", "h5", "h6")
 
 
 def clean(text: str | None) -> str:
     return _WS.sub(" ", text or "").replace("‍", "").strip()
 
 
+def clean_block(text: str | None) -> str:
+    """Jako clean(), ale nechává odřádkování – odrážky a nadpisy inzerátu zůstanou čitelné."""
+    text = _SPACES.sub(" ", text or "").replace("‍", "")
+    joined = "\n".join(line.strip() for line in text.split("\n"))
+    return _BLANK_LINES.sub("\n\n", _SPACE_PUNCT.sub(r"\1", joined)).strip()
+
+
 def html_to_text(html: str, selectors: tuple[str, ...] = ("main", "article", "body")) -> str:
     soup = BeautifulSoup(html, "lxml")
     meta = soup.select_one('meta[name="description"], meta[property="og:description"]')
-    prefix = clean(meta.get("content")) + " " if meta else ""
+    prefix = clean(meta.get("content")) + "\n\n" if meta else ""
     for tag in soup(["script", "style", "noscript", "svg", "nav", "footer", "header"]):
         tag.decompose()
     for tag in soup.select('[role="dialog"], [class*="modal" i], [class*="Modal"], [class*="cookie" i]'):
         tag.decompose()
+    # Odřádkování se vloží jen na hranice bloků – uvnitř věty (<b>, <a>) zůstane mezera.
+    for tag in soup.find_all(_BLOCKS):
+        tag.insert_after("\n")
+        if tag.name in _HEADINGS:
+            tag.insert_before("\n")
     for sel in selectors:
         node = soup.select_one(sel)
         if node and len(node.get_text(strip=True)) > 200:
-            return (prefix + clean(node.get_text(" ")))[:20000]
-    return (prefix + clean(soup.get_text(" ")))[:20000]
+            return (prefix + clean_block(node.get_text(" ")))[:20000]
+    return (prefix + clean_block(soup.get_text(" ")))[:20000]
 

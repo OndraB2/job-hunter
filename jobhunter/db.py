@@ -178,6 +178,24 @@ def save_ai(job_id: int, score: int, verdict: str, data: str, model: str) -> Non
                   (score, verdict, data, model, now(), job_id))
 
 
+def job(job_id: int) -> sqlite3.Row | None:
+    """Celá nabídka včetně popisu (seznam popis nenačítá, byl by zbytečně velký)."""
+    with connect() as c:
+        return c.execute(
+            "SELECT j.*, a.id AS app_id, a.stage AS app_stage FROM jobs j"
+            " LEFT JOIN applications a ON a.job_id = j.id WHERE j.id=?", (job_id,)).fetchone()
+
+
+def same_ad_elsewhere(job_id: int) -> list[sqlite3.Row]:
+    """Stejná nabídka (název + firma) na jiných portálech."""
+    with connect() as c:
+        return c.execute(
+            "SELECT source, url FROM jobs WHERE id<>? AND id IN ("
+            "  SELECT o.id FROM jobs o, jobs j WHERE j.id=? AND o.id<>j.id"
+            "   AND o.title=j.title COLLATE NOCASE AND o.company=j.company COLLATE NOCASE)"
+            " ORDER BY source", (job_id, job_id)).fetchall()
+
+
 def set_status(job_id: int, status: str) -> None:
     with connect() as c:
         c.execute("UPDATE jobs SET status=? WHERE id=?", (status, job_id))

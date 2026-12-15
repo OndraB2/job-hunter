@@ -10,7 +10,7 @@
       {% if a.url %}<a href="{{ a.url }}" target="_blank" rel="noopener">{{ a.title or 'inzerát' }}</a>
       {% else %}{{ a.title }}{% endif %}
       · {{ sources.get(a.source, 'ručně přidáno') }}
-      {% if a.job_id %}· <a href="{{ url_for('index', q=a.company) }}">v seznamu nabídek</a>{% endif %}
+      {% if a.job_id %}· <a href="{{ url_for('job_detail', job_id=a.job_id) }}">text inzerátu</a>{% endif %}
     </p>
   </div>
   <div class="side">

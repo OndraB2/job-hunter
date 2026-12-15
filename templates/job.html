@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% set page = "jobs" %}
+{% block title %}{{ j.title }} – {{ j.company }}{% endblock %}
+
+{% block content %}
+<header class="top">
+  <div>
+    <h1>{{ j.title }}</h1>
+    <p class="muted">
+      <strong>{{ j.company or '—' }}</strong>
+      {% if j.location %}· {{ j.location }}{% endif %}
+      {% if j.salary %}· <span class="salary">{{ j.salary }}</span>{% endif %}
+    </p>
+    <div class="title-row">
+      {% if j.ai %}<span class="ai ai-{{ j.ai_verdict }}" title="AI relevance vůči profilu">AI {{ j.ai_score }}</span>{% endif %}
+      <span class="modes">
+        {% for m in j.modes %}<span class="mode mode-{{ m }}">{{ mode_labels[m] }}</span>
+        {% else %}<span class="mode mode-unknown" title="Režim práce se nepodařilo zjistit">?</span>{% endfor %}
+      </span>
+      {% if j.app_stage %}
+        <a class="stage stage-{{ j.app_stage }}" href="{{ url_for('application_detail', app_id=j.app_id) }}">{{ pipe.LABELS[j.app_stage] }}</a>
+      {% endif %}
+    </div>
+  </div>
+  <div class="side">
+    <a href="{{ j.url }}" target="_blank" rel="noopener">Otevřít na {{ sources.get(j.source, j.source) }} ↗</a>
+    {% for a in also %}<a href="{{ a.url }}" target="_blank" rel="noopener">také na {{ sources.get(a.source, a.source) }} ↗</a>{% endfor %}
+    {% if j.app_id %}
+      <a href="{{ url_for('application_detail', app_id=j.app_id) }}">✉ v trackeru</a>
+    {% else %}
+      <form method="post" action="{{ url_for('track_job', job_id=j.id) }}">
+        <button type="submit">✉ Oslovil jsem</button>
+      </form>
+    {% endif %}
+  </div>
+</header>
+
+{% if j.ai %}
+<section class="panel">
+  <h2>AI hodnocení</h2>
+  <p>{{ j.ai.reason }}</p>
+  <p class="muted small">
+    Python: {{ {'required': 'nutnost', 'nice_to_have': 'výhodou', 'marginal': 'okrajově', 'none': 'ne'}[j.ai.python_requirement] }}
+    · {{ j.ai.role_type }}{% if j.ai.seniority != 'unknown' %} · {{ j.ai.seniority }}{% endif %}
+    · skóre {{ j.ai_score }}/100{% if j.ai_model %} · {{ j.ai_model }}{% endif %}
+  </p>
+</section>
+{% endif %}
+
+<div class="tags">
+  <span class="pill role">{{ j.role }}</span>
+  {% for t in j.tags.strip(',').split(',') if t %}
+    <a href="{{ url_for('index', tech=t) }}" class="pill {% if t in primary %}primary{% endif %}">{{ t }}</a>
+  {% endfor %}
+</div>
+
+<section class="panel">
+  <h2>Text inzerátu</h2>
+  {% if j.description %}
+    <div class="ad-text">{{ j.description }}</div>
+  {% else %}
+    <p class="muted">Popis se nepodařilo stáhnout (typicky kariérní web firmy, který ho načítá
+      až JavaScriptem). Zkus <code>python run_scrape.py --refetch</code>.</p>
+  {% endif %}
+</section>
+
+<p class="muted small">
+  Poprvé viděno {{ j.first_seen[:10] }} · naposledy {{ j.last_seen[:10] }} · regex skóre {{ j.score }}
+  {% if j.posted_at %}· zveřejněno {{ j.posted_at[:10] }}{% endif %}
+</p>
+{% endblock %}

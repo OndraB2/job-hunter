@@ -37,7 +37,8 @@ python app.py                             # web na http://127.0.0.1:5000
 ```
 
 Ve webu lze filtrovat podle technologie, role, zdroje, stáří, režimu práce, fulltextu; nabídky
-označit ★ (zajímavé), skrýt ✕ nebo ✉ založit v [trackeru oslovených](#tracker-oslovených-nabídek). Tlačítko **Spustit scraping** spustí stahování na pozadí.
+označit ★ (zajímavé), skrýt ✕ nebo ✉ založit v [trackeru oslovených](#tracker-oslovených-nabídek);
+odkaz **text inzerátu** otevře [detail s celým popisem](#detail-inzerátu). Tlačítko **Spustit scraping** spustí stahování na pozadí.
 Stejná nabídka z Jobs.cz i Prace.cz se zobrazí jednou s odkazy na oba zdroje.
 
 ## AI hodnocení relevance (OpenAI)
@@ -68,6 +69,21 @@ python run_scrape.py --ai     # ohodnotit, co v DB už je (pak už automaticky p
 - Bez `OPENAI_API_KEY` vše funguje jako dřív, jen bez AI.
 - Spotřebované tokeny se vypíší na konci každého hodnocení – podle nich spočítáš cenu
   (ceník: https://openai.com/api/pricing).
+
+## Detail inzerátu
+
+Odkaz **text inzerátu** u každé nabídky (a v trackeru u oslovení) otevře `/jobs/<id>`:
+celý popis uložený v databázi, AI hodnocení se zdůvodněním, tagy, režim práce, skóre
+a odkazy na všechny portály, kde nabídka visí.
+
+Text se bere z DB, ne ze živé stránky – **zůstane čitelný i poté, co firma inzerát stáhne**,
+což se u starších oslovení hodí před pohovorem.
+
+Popis se ukládá s odřádkováním, takže nadpisy („Co budeš dělat“) a odrážky zůstávají
+na svých řádcích; uvnitř věty se neláme ani přes `<b>`/`<a>`. Inzeráty stažené dřív jsou
+v DB jako jeden odstavec – přeformátuje je až `python run_scrape.py --refetch`.
+**Pozor:** refetch změní popisy, což zneplatní jejich AI hodnocení a při dalším běhu
+se budou hodnotit znovu (tedy znovu zaplatíš tokeny).
 
 ## Tracker oslovených nabídek
 

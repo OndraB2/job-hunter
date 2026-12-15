@@ -150,6 +150,19 @@ def tracker_new():
     return redirect(url_for("application_detail", app_id=app_id))
 
 
+@app.get("/jobs/<int:job_id>")
+def job_detail(job_id: int):
+    row = db.job(job_id)
+    if row is None:
+        return redirect(url_for("index"))
+    j = dict(row)
+    j["modes"] = workmode.from_db(j["work_mode"])
+    j["ai"] = json.loads(j["ai_data"]) if j["ai_data"] else None
+    return render_template("job.html", j=j, pipe=pipeline, sources=SOURCE_LABELS,
+                           mode_labels=workmode.LABELS, primary=set(config.PRIMARY_TECH),
+                           also=db.same_ad_elsewhere(job_id))
+
+
 @app.post("/jobs/<int:job_id>/track")
 def track_job(job_id: int):
     """Tlačítko ✉ u nabídky: označit jako oslovenou."""

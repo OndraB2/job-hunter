@@ -110,6 +110,7 @@
       <span class="src">{{ sources.get(j.source, j.source) }}{% for a in j.also %} + <a href="{{ a.url }}" target="_blank" rel="noopener">{{ sources.get(a.source, a.source) }}</a>{% endfor %}</span>
       <span class="muted small" title="Poprvé viděno">{{ j.first_seen[:10] }}</span>
       <span class="muted small" title="Skóre relevance">skóre {{ j.score }}</span>
+      <a class="detail" href="{{ url_for('job_detail', job_id=j.id) }}" title="Text inzerátu uložený v DB">text inzerátu</a>
       <div class="actions">
         <button class="act" data-status="{{ '' if j.status == 'starred' else 'starred' }}" title="Zajímavé">{{ '★' if j.status == 'starred' else '☆' }}</button>
         <button class="act" data-status="{{ '' if j.status == 'hidden' else 'hidden' }}" title="{{ 'Obnovit' if j.status == 'hidden' else 'Skrýt' }}">{{ '↺' if j.status == 'hidden' else '✕' }}</button>
