@@ -84,3 +84,57 @@ def test_changed_description_resets_ai(tmp_db):
     same.description = "Úplně nový delší popis s Pythonem"
     db.upsert(same)  # jiný popis → znovu do AI
     assert {r["title"] for r in db.jobs_for_ai(4, 10)} == {"Senior Python Developer", "Rozbitá nabídka"}
+
+
+@pytest.fixture
+def scored_db(tmp_path, monkeypatch):
+    """Nabídky napříč regexovým prahem, některé s hotovým AI hodnocením."""
+    monkeypatch.setattr(config, "DB_PATH", tmp_path / "jobs.sqlite3")
+    monkeypatch.setattr(config, "MIN_SCORE", 8)
+    db.init()
+    cases = [("Silná shoda", 20, None), ("Okrajová a vhodná", 4, "match"),
+             ("Okrajová a možná", 5, "maybe"), ("Okrajová a nevhodná", 4, "no"),
+             ("Okrajová nehodnocená", 4, None)]
+    for i, (title, score, verdict) in enumerate(cases):
+        db.upsert(Job(source="t", external_id=str(i), title=title, url=f"u{i}",
+                      description=f"{title} popis", score=score))
+        if verdict:
+            job_id = next(r["id"] for r in db.query(min_score=1, active_days=0)
+                          if r["title"] == title)
+            db.save_ai(job_id, 70, verdict, "{}", "test")
+    return tmp_path
+
+
+def titles(**kw):
+    return {r["title"] for r in db.query(active_days=0, **kw)}
+
+
+def test_ai_pick_passes_regex_threshold(scored_db):
+    """Co AI doporučila, patří do výchozího seznamu i pod regexovým prahem."""
+    assert titles() == {"Silná shoda", "Okrajová a vhodná", "Okrajová a možná"}
+
+
+def test_ai_rejection_stays_hidden(scored_db):
+    """AI verdikt 'no' ani chybějící hodnocení nabídku pod prahem nevytáhne."""
+    hidden = {"Okrajová a nevhodná", "Okrajová nehodnocená"}
+    assert not (titles() & hidden)
+    assert hidden < titles(min_score=1)  # po zaškrtnutí „I slabé shody" se ukážou
+
+
+def test_ai_filter_still_narrows(scored_db):
+    """Filtr podle AI dál rozhoduje sám – práh ho nesmí omezit ani rozšířit."""
+    assert titles(ai="match") == {"Okrajová a vhodná"}
+    assert titles(ai="maybe") == {"Okrajová a vhodná", "Okrajová a možná"}
+    assert titles(ai="no") == {"Okrajová a nevhodná"}
+    assert titles(ai="pending") == {"Silná shoda", "Okrajová nehodnocená"}
+
+
+def test_ai_pick_is_labelled_only_for_recommended(scored_db):
+    """Štítek „vybrala AI" patří jen nabídkám pod prahem, které AI doporučila."""
+    from app import app
+
+    client = app.test_client()
+    assert client.get("/").text.count("vybrala AI") == 2  # vhodná + možná
+    assert "vybrala AI" not in client.get("/?ai=no").text
+    # přepínač slabých shod přidá nabídky, ne štítky
+    assert client.get("/?weak=1").text.count("vybrala AI") == 2

@@ -59,6 +59,8 @@ button:disabled { opacity: .6; cursor: progress; }
 .ai-maybe { background: var(--hybrid-bg); color: var(--hybrid); }
 .ai-no { background: var(--onsite-bg); color: var(--muted); }
 .ai-reason { margin: 0 0 6px; font-size: 14px; }
+.ai-pick { font-size: 11px; padding: 1px 6px; border-radius: 6px; white-space: nowrap;
+  border: 1px dashed var(--hybrid); color: var(--hybrid); }
 .mode-unknown { border: 1px dashed var(--border); color: var(--muted); font-weight: 400; }
 .side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; white-space: nowrap; }
 .src { font-size: 13px; font-weight: 500; }

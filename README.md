@@ -53,6 +53,8 @@ o hlavní technologii (skóre ≥ 4), pošlou OpenAI modelu spolu s tvým profil
 
 Každá nabídka se hodnotí jen jednou (výsledek je v DB), na jeden běh max 150 nabídek
 (`AI_MAX_PER_RUN` v `config.py`). Ve webu filtr „AI: vhodné“ a řazení „AI relevance“.
+Nabídky s verdiktem *vhodné / možná* se ukážou i pod regexovým prahem – viz
+[Jak funguje relevance](#jak-funguje-relevance).
 
 **Nastavení:**
 
@@ -131,7 +133,11 @@ U každé nabídky je štítek režimu, víc štítků = firma nabízí víc mo�
 `jobhunter/matcher.py` hledá technologie v názvu, popisu a skills (regexy v `config.py`,
 včetně českých tvarů jako „Pythonu“). Skóre: primární technologie v názvu +10, jen v popisu +4,
 role backend/fullstack +8, obecný developer +4, každý doplňkový tag +1.
-Web defaultně ukazuje skóre ≥ `MIN_SCORE` (8); přepínač **I slabé shody** ukáže vše.
+Web defaultně ukazuje nabídky se skóre ≥ `MIN_SCORE` (8) **nebo** ty, které [AI](#ai-hodnocení-relevance-openai)
+označila *vhodné / možná* – regexový práh tak nepřebije hodnocení, které četlo celý inzerát.
+Nabídka, která se do seznamu dostala jen díky AI, má štítek **vybrala AI**. Přepínač
+**I slabé shody** sundá práh úplně (zůstane jen skóre ≥ 1, tedy aspoň jedna zmínka o technologii).
+Při zvoleném filtru *AI: …* rozhoduje jen AI.
 
 Při prvním výskytu se stáhne detail nabídky (popis); známé nabídky se jen aktualizují
 (`last_seen`). Web defaultně skrývá nabídky, které nebyly vidět posledních 14 dní.

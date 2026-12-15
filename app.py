@@ -89,12 +89,13 @@ def index():
     rows = db.query(tech=f["tech"], source=f["source"], role=f["role"], q=f["q"], days=f["days"],
                     mode=f["mode"], ai=f["ai"], status=f["status"], sort=f["sort"],
                     contact=f["contact"],
-                    # při filtru podle AI rozhoduje AI, ne regexový práh
-                    min_score=1 if f["weak"] or f["ai"] in ("match", "maybe") else config.MIN_SCORE)
+                    # pod práh pustí db.query i to, co doporučila AI
+                    min_score=1 if f["weak"] else config.MIN_SCORE)
     jobs = merge_duplicates(rows)
     return render_template("index.html", jobs=jobs, f=f, techs=TECHS, roles=ROLES,
                            sources=SOURCE_LABELS, stats=db.stats(), state=runner.state,
                            primary=set(config.PRIMARY_TECH), mode_labels=workmode.LABELS,
+                           min_score=config.MIN_SCORE,
                            ai_enabled=ai.enabled(), pipe=pipeline)
 
 

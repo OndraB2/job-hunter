@@ -69,7 +69,7 @@
       <option value="{{ v }}" {% if f.ai == v %}selected{% endif %}>{{ label }}</option>
     {% endfor %}
   </select>
-  <label title="Zobrazit i nabídky, kde je technologie jen okrajově zmíněná"><input type="checkbox" name="weak" value="1" {% if f.weak %}checked{% endif %}> I slabé shody</label>
+  <label title="Zobrazit i nabídky, kde je technologie jen okrajově zmíněná a AI je nedoporučila"><input type="checkbox" name="weak" value="1" {% if f.weak %}checked{% endif %}> I slabé shody</label>
   <button type="submit">Filtrovat</button>
   <a href="{{ url_for('index') }}" class="muted small">reset</a>
 </form>
@@ -83,6 +83,8 @@
       <div class="title-row">
         <a class="title" href="{{ j.url }}" target="_blank" rel="noopener">{{ j.title }}</a>
         {% if j.ai %}<span class="ai ai-{{ j.ai_verdict }}" title="AI relevance vůči profilu">AI {{ j.ai_score }}</span>{% endif %}
+        {% if j.ai_verdict in ['match', 'maybe'] and j.score < min_score %}<span class="ai-pick"
+          title="Technologie je v inzerátu zmíněná jen okrajově – v seznamu je díky AI hodnocení">vybrala AI</span>{% endif %}
         <span class="modes">
           {% for m in j.modes %}<span class="mode mode-{{ m }}">{{ mode_labels[m] }}</span>{% else %}<span class="mode mode-unknown" title="Režim práce se nepodařilo zjistit">?</span>{% endfor %}
         </span>

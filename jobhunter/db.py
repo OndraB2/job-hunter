@@ -205,7 +205,13 @@ def query(tech: str = "", source: str = "", role: str = "", q: str = "", days: i
           mode: str = "", ai: str = "", status: str = "", active_days: int = 14, sort: str = "new",
           contact: str = "", min_score: int = config.MIN_SCORE) -> list[sqlite3.Row]:
     # sloupce se kvalifikují (j./a.): applications mají taky source, title, company, url
-    where, args = ["j.score >= ?"], [max(min_score, 1)]
+    # Regexový práh nesmí přebít AI. Při filtru podle AI rozhoduje AI sama; bez něj se
+    # pod práh pustí aspoň nabídky, které AI doporučila. Score 0 (ani zmínka o hlavní
+    # technologii) ven nepustíme nikdy – takové nabídky se AI ani neposílají.
+    if ai:
+        where, args = ["j.score >= 1"], []
+    else:
+        where, args = ["(j.score >= ? OR j.ai_verdict IN ('match', 'maybe'))"], [max(min_score, 1)]
     if tech:
         where.append("j.tags LIKE ?"); args.append(f"%,{tech},%")
     if source:
