@@ -3,6 +3,7 @@
   --accent: #2f6fde; --on-accent: #fff; --accent-soft: #e6eefc; --star: #e8a400; --ok: #1f8a4c;
   --remote: #17703d; --remote-bg: #dcf3e5; --hybrid: #8a5a00; --hybrid-bg: #fbedd0;
   --onsite: #4b5563; --onsite-bg: #eceef1;
+  --warn: #b24a2e; --warn-bg: #fbe6df;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -10,6 +11,7 @@
     --accent: #6f9cf0; --on-accent: #0d1424; --accent-soft: #24304a; --star: #f0b72f; --ok: #4cc283;
     --remote: #6fdc9c; --remote-bg: #173726; --hybrid: #f2c46b; --hybrid-bg: #3a2e14;
     --onsite: #c3c8d1; --onsite-bg: #2c3039;
+    --warn: #f0a089; --warn-bg: #3b231b;
   }
 }
 * { box-sizing: border-box; }
@@ -69,3 +71,63 @@ button:disabled { opacity: .6; cursor: progress; }
   .side { flex-direction: row; align-items: center; gap: 10px; flex-wrap: wrap; }
   .scrape { align-items: flex-start; }
 }
+
+/* --- tracker oslovených nabídek ------------------------------------------- */
+.nav { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; padding-bottom: 10px;
+       border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.nav a { text-decoration: none; font-weight: 500; color: var(--muted); }
+.nav a.on { color: var(--text); }
+.nav a:hover { color: var(--accent); }
+.nav .badge { font-size: 12px; font-weight: 700; padding: 0 7px; border-radius: 99px;
+              background: var(--accent-soft); color: var(--accent); }
+.nav a.warn { color: var(--warn); margin-left: auto; }
+
+/* fáze řízení: postup barevně roste, konce jsou utlumené */
+.stage { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 6px; white-space: nowrap;
+         text-decoration: none; background: var(--onsite-bg); color: var(--onsite); }
+.stage.big { font-size: 15px; padding: 5px 14px; }
+.stage-applied { background: var(--accent-soft); color: var(--accent); }
+.stage-replied, .stage-call { background: var(--hybrid-bg); color: var(--hybrid); }
+.stage-interview, .stage-offer, .stage-accepted { background: var(--remote-bg); color: var(--remote); }
+.stage-rejected, .stage-declined, .stage-ghosted { background: var(--onsite-bg); color: var(--muted); }
+
+.funnel { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px;
+          margin-bottom: 4px; }
+.stat { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; background: var(--card);
+        border: 1px solid var(--border); border-radius: 10px; text-decoration: none; color: var(--text); }
+.stat:hover { border-color: var(--accent); }
+.stat .n { font-size: 26px; font-weight: 700; line-height: 1; }
+.stat:not(.has) .n { color: var(--muted); }
+.stat .lbl { font-size: 14px; font-weight: 500; }
+.stat .pct { font-size: 12px; color: var(--muted); }
+
+.panel { margin: 14px 0; padding: 12px 14px; background: var(--card); border: 1px solid var(--border);
+         border-radius: 10px; }
+.panel h2 { margin: 0 0 8px; font-size: 15px; }
+.panel summary { cursor: pointer; }
+.warn-panel { border-color: var(--warn); background: var(--warn-bg); }
+.plain { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.plain li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+
+.grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px;
+             align-items: end; margin-top: 10px; }
+.grid-form label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); }
+.grid-form .wide { grid-column: 1 / -1; }
+.grid-form input, .grid-form select, .grid-form textarea { font: inherit; padding: 6px 8px;
+  border-radius: 7px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+.grid-form button { align-self: end; }
+
+.job.closed { opacity: .72; }
+.note { margin: 4px 0 0; color: var(--muted); white-space: pre-wrap; }
+.inline { display: inline; }
+.quick select { font: inherit; font-size: 13px; padding: 3px 6px; border-radius: 7px;
+                border: 1px solid var(--border); background: var(--bg); color: var(--muted); margin-top: 4px; }
+.act.tracked { color: var(--accent); border-color: var(--accent); text-decoration: none;
+               display: inline-block; line-height: 1.5; }
+.act.danger:hover { color: var(--warn); border-color: var(--warn); }
+
+.timeline { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.timeline li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap;
+               padding-left: 12px; border-left: 2px solid var(--border); }
+.timeline .when { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+.timeline .what { flex: 1 1 200px; }

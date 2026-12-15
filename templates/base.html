@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Job Hunter{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<nav class="nav">
+  <a href="{{ url_for('index') }}" class="{% if page == 'jobs' %}on{% endif %}">Nabídky</a>
+  <a href="{{ url_for('tracker') }}" class="{% if page == 'tracker' %}on{% endif %}">Tracker
+    {% if tracked and tracked.total %}<span class="badge">{{ tracked.total }}</span>{% endif %}</a>
+  {% if tracked and tracked.followup %}
+    <a href="{{ url_for('tracker') }}#followup" class="warn small">{{ tracked.followup }} čeká na follow-up</a>
+  {% endif %}
+</nav>
+{% block content %}{% endblock %}
+{% block scripts %}{% endblock %}
+</body>
+</html>

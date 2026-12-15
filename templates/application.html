@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% set page = "tracker" %}
+{% block title %}{{ a.company or a.title }} – Tracker{% endblock %}
+
+{% block content %}
+<header class="top">
+  <div>
+    <h1>{{ a.company or '—' }}</h1>
+    <p class="muted">
+      {% if a.url %}<a href="{{ a.url }}" target="_blank" rel="noopener">{{ a.title or 'inzerát' }}</a>
+      {% else %}{{ a.title }}{% endif %}
+      · {{ sources.get(a.source, 'ručně přidáno') }}
+      {% if a.job_id %}· <a href="{{ url_for('index', q=a.company) }}">v seznamu nabídek</a>{% endif %}
+    </p>
+  </div>
+  <div class="side">
+    <span class="stage stage-{{ a.stage }} big">{{ pipe.LABELS[a.stage] }}</span>
+  </div>
+</header>
+
+<section class="panel">
+  <h2>Posunout fázi</h2>
+  <form method="post" action="{{ url_for('application_stage', app_id=a.id) }}" class="grid-form">
+    <label>Nová fáze<select name="stage" required>
+      {% for st in pipe.ALL_STAGES if st != a.stage %}
+        <option value="{{ st }}">{{ pipe.LABELS[st] }}</option>
+      {% endfor %}
+    </select></label>
+    <label>Kdy<input type="date" name="at" value="{{ today }}"></label>
+    <label class="wide">Co se dělo<input name="note" placeholder="volali z HR, domluvený pohovor na 18. 12.…"></label>
+    <button type="submit">Zapsat</button>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>Historie</h2>
+  <ol class="timeline">
+    {% for e in events %}
+      <li>
+        <span class="when">{{ e.at }}</span>
+        {% if e.stage %}<span class="stage stage-{{ e.stage }}">{{ pipe.LABELS[e.stage] }}</span>{% endif %}
+        {% if e.note %}<span class="what">{{ e.note }}</span>{% endif %}
+      </li>
+    {% endfor %}
+  </ol>
+  <form method="post" action="{{ url_for('application_note', app_id=a.id) }}" class="grid-form">
+    <label>Kdy<input type="date" name="at" value="{{ today }}"></label>
+    <label class="wide">Poznámka bez změny fáze<input name="note" required placeholder="poslal jsem follow-up e-mail"></label>
+    <button type="submit">Přidat</button>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>Údaje</h2>
+  <form method="post" action="{{ url_for('application_edit', app_id=a.id) }}" class="grid-form">
+    <label>Firma<input name="company" value="{{ a.company }}"></label>
+    <label>Pozice<input name="title" value="{{ a.title }}"></label>
+    <label class="wide">Odkaz<input name="url" type="url" value="{{ a.url }}"></label>
+    <label>Kdy jsem oslovil<input type="date" name="contacted_at" value="{{ a.contacted_at }}"></label>
+    <label>Jak<select name="channel">
+      <option value="">Neuvedeno</option>
+      {% for ch in pipe.CHANNELS %}
+        <option value="{{ ch }}" {% if a.channel == ch %}selected{% endif %}>{{ pipe.CHANNEL_LABELS[ch] }}</option>
+      {% endfor %}
+    </select></label>
+    <label>Další krok<input type="date" name="next_step_at" value="{{ a.next_step_at or '' }}"></label>
+    <label class="wide">Poznámky<textarea name="notes" rows="3">{{ a.notes }}</textarea></label>
+    <button type="submit">Uložit</button>
+  </form>
+  <p class="muted small">
+    {% if a.replied_at %}Odpověď přišla {{ a.replied_at }} ({{ a.reply_days|dny }} od oslovení).
+    {% elif a.open %}Zatím bez odpovědi, {{ a.days_waiting|dny }} od oslovení.{% endif %}
+  </p>
+</section>
+
+<form method="post" action="{{ url_for('application_delete', app_id=a.id) }}"
+      onsubmit="return confirm('Smazat záznam i s historií?')">
+  <button class="act danger">Smazat záznam</button>
+</form>
+{% endblock %}

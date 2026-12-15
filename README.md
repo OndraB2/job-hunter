@@ -37,7 +37,7 @@ python app.py                             # web na http://127.0.0.1:5000
 ```
 
 Ve webu lze filtrovat podle technologie, role, zdroje, stáří, režimu práce, fulltextu; nabídky
-označit ★ (zajímavé) nebo skrýt ✕. Tlačítko **Spustit scraping** spustí stahování na pozadí.
+označit ★ (zajímavé), skrýt ✕ nebo ✉ založit v [trackeru oslovených](#tracker-oslovených-nabídek). Tlačítko **Spustit scraping** spustí stahování na pozadí.
 Stejná nabídka z Jobs.cz i Prace.cz se zobrazí jednou s odkazy na oba zdroje.
 
 ## AI hodnocení relevance (OpenAI)
@@ -68,6 +68,33 @@ python run_scrape.py --ai     # ohodnotit, co v DB už je (pak už automaticky p
 - Bez `OPENAI_API_KEY` vše funguje jako dřív, jen bez AI.
 - Spotřebované tokeny se vypíší na konci každého hodnocení – podle nich spočítáš cenu
   (ceník: https://openai.com/api/pricing).
+
+## Tracker oslovených nabídek
+
+Záložka **Tracker** vede evidenci toho, koho jsi oslovil a jak to dopadlo – kolik firem jsi
+oslovil, kolik jich odpovědělo, z kolika byl call, pohovor, nabídka.
+
+```
+Oslovil jsem → Odpověděli → Telefonát/screening → Pohovor → Nabídka → Přijal jsem
+konce řízení:  Zamítli mě · Odmítl jsem · Neozvali se
+```
+
+- **Založení záznamu:** tlačítko **✉** u nabídky v seznamu. Firma, pozice a odkaz se zkopírují
+  z inzerátu. Ručně přidané (LinkedIn, doporučení, web firmy) přes formulář dole na stránce trackeru.
+- **Trychtýř** nahoře ukazuje, kolik přihlášek se dostalo *aspoň* do které fáze, a konverzi
+  z předchozí fáze – tam je vidět, kde to nejvíc drhne. Zamítnutí po pohovoru pohovor nemaže:
+  počítá se nejdál dosažená fáze, ne ta poslední.
+- **Datum první odpovědi** se doplní samo při prvním posunu do fáze „Odpověděli“ a dál;
+  z toho se počítá průměrná doba do odpovědi.
+- **Follow-up:** co běží a firma mlčí déle než 10 dní (`FOLLOWUP_DAYS` v `jobhunter/pipeline.py`),
+  se vypíše nahoře na trackeru i v navigaci. Jedním tlačítkem to jde odepsat jako „Neozvali se“.
+- **Historie** u každého záznamu: kdy co proběhlo, plus poznámky bez změny fáze
+  („poslal jsem follow-up“). Pole **Další krok** (datum pohovoru) se vypíše v „Nadcházejících krocích“.
+- V seznamu nabídek je u oslovených štítek fáze a filtr **Oslovení** – mimo jiné
+  „Ještě neoslovené“, ať nekoukáš pořád na to, co už máš odeslané.
+
+Data jsou ve stejné SQLite (tabulky `applications` a `app_events`), takže zálohou souboru
+`data/jobs.sqlite3` zálohuješ i tracker.
 
 ## Režim práce (Remote / Hybrid / On-site)
 
@@ -102,6 +129,7 @@ jobhunter/
   ai.py                 AI hodnocení relevance (OpenAI)
   db.py                 SQLite (data/jobs.sqlite3)
   matcher.py            tagování + skóre
+  pipeline.py           tracker oslovených: fáze řízení a statistika trychtýře
   runner.py             orchestrace scrapingu
   http.py               session s retry a throttlingem
   scrapers/             jeden soubor na portál, registr v __init__.py

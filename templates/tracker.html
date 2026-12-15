@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% set page = "tracker" %}
+{% block title %}Tracker oslovených – Job Hunter{% endblock %}
+
+{% block content %}
+<header class="top">
+  <div>
+    <h1>Tracker oslovených</h1>
+    <p class="muted">Koho jsem oslovil, kdo odpověděl a jak to dopadlo.</p>
+  </div>
+</header>
+
+{% if tracked.total %}
+<section class="funnel">
+  {% for f in tracked.funnel %}
+    <a class="stat {% if f.count %}has{% endif %}" href="?stage={{ f.key }}">
+      <span class="n">{{ f.count }}</span>
+      <span class="lbl">{{ f.label }}</span>
+      {% if f.pct is not none %}
+        <span class="pct">{{ f.pct }} % z oslovených{% if f.pct_prev is not none and f.pct_prev != f.pct %} · {{ f.pct_prev }} % z předchozí fáze{% endif %}</span>
+      {% endif %}
+    </a>
+  {% endfor %}
+</section>
+
+<p class="muted small count">
+  {{ tracked.open }} běžících řízení ·
+  odpovědělo {{ tracked.replied }} z {{ tracked.total }} ({{ tracked.reply_rate }} %){% if tracked.avg_reply_days is not none %},
+  průměrně za {{ tracked.avg_reply_days|dny }}{% endif %} ·
+  čeká na odpověď {{ tracked.waiting }}
+  {% for st in pipe.OUTCOMES %}{% if tracked.by_stage[st] %}· {{ pipe.LABELS[st] }}: {{ tracked.by_stage[st] }}{% endif %}{% endfor %}
+</p>
+{% endif %}
+
+{% if upcoming %}
+<section class="panel">
+  <h2>Nadcházející kroky</h2>
+  <ul class="plain">
+    {% for a in upcoming %}
+      <li><strong>{{ a.next_step_at }}</strong> —
+        <a href="{{ url_for('application_detail', app_id=a.id) }}">{{ a.company or a.title }}</a>
+        <span class="muted small">{{ pipe.LABELS[a.stage] }}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if followup %}
+<section class="panel warn-panel" id="followup">
+  <h2>Čeká na odpověď déle než {{ pipe.FOLLOWUP_DAYS|dny }}</h2>
+  <ul class="plain">
+    {% for a in followup %}
+      <li><strong>{{ a.days_waiting|dny }}</strong> —
+        <a href="{{ url_for('application_detail', app_id=a.id) }}">{{ a.company or '—' }}</a>
+        <span class="muted small">{{ a.title }}</span>
+        <form method="post" action="{{ url_for('application_stage', app_id=a.id) }}" class="inline">
+          <input type="hidden" name="stage" value="ghosted">
+          <button class="act" title="Označit jako bez odpovědi">neozvali se</button>
+        </form>
+      </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<form class="filters" method="get">
+  <input type="search" name="q" value="{{ f.q }}" placeholder="Hledat (firma, pozice, poznámka)…">
+  <select name="stage">
+    <option value="">Všechny fáze</option>
+    <option value="open" {% if f.stage == 'open' %}selected{% endif %}>Jen běžící</option>
+    <option value="closed" {% if f.stage == 'closed' %}selected{% endif %}>Jen uzavřené</option>
+    {% for st in pipe.ALL_STAGES %}
+      <option value="{{ st }}" {% if f.stage == st %}selected{% endif %}>— {{ pipe.LABELS[st] }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit">Filtrovat</button>
+  <a href="{{ url_for('tracker') }}" class="muted small">reset</a>
+</form>
+
+<ul class="jobs">
+{% for a in apps %}
+  <li class="job {% if not a.open %}closed{% endif %}">
+    <div class="main">
+      <div class="title-row">
+        <a class="title" href="{{ url_for('application_detail', app_id=a.id) }}">{{ a.company or '—' }}</a>
+        <span class="stage stage-{{ a.stage }}">{{ pipe.LABELS[a.stage] }}</span>
+        {% if a.ai_score is not none %}<span class="ai ai-{{ a.ai_verdict }}">AI {{ a.ai_score }}</span>{% endif %}
+      </div>
+      <div class="meta">
+        {% if a.url %}<a href="{{ a.url }}" target="_blank" rel="noopener">{{ a.title or 'inzerát' }}</a>
+        {% else %}{{ a.title }}{% endif %}
+        {% if a.location %}· {{ a.location }}{% endif %}
+      </div>
+      <p class="muted small">
+        Osloveno {{ a.contacted_at }}{% if a.channel %} · {{ pipe.CHANNEL_LABELS[a.channel] }}{% endif %}
+        {% if a.replied_at %}· odpověď za {{ a.reply_days|dny }}{% elif a.open %}· {{ a.days_waiting|dny }} bez odpovědi{% endif %}
+        {% if a.next_step_at %}· <strong>další krok {{ a.next_step_at }}</strong>{% endif %}
+      </p>
+      {% if a.notes %}<p class="note small">{{ a.notes }}</p>{% endif %}
+    </div>
+    <div class="side">
+      <span class="src">{{ sources.get(a.source, 'Ručně') }}</span>
+      <form method="post" action="{{ url_for('application_stage', app_id=a.id) }}" class="quick">
+        <select name="stage" onchange="this.form.submit()" title="Posunout fázi">
+          <option value="">posunout…</option>
+          {% for st in pipe.ALL_STAGES if st != a.stage %}
+            <option value="{{ st }}">{{ pipe.LABELS[st] }}</option>
+          {% endfor %}
+        </select>
+      </form>
+    </div>
+  </li>
+{% else %}
+  <li class="empty">Zatím žádný záznam. Založ ho tlačítkem ✉ u nabídky, nebo ručně níž.</li>
+{% endfor %}
+</ul>
+
+<details class="panel" {% if not apps %}open{% endif %}>
+  <summary><strong>Přidat ručně</strong> (LinkedIn, doporučení, web firmy…)</summary>
+  <form method="post" action="{{ url_for('tracker_new') }}" class="grid-form">
+    <label>Firma<input name="company" required></label>
+    <label>Pozice<input name="title"></label>
+    <label>Odkaz<input name="url" type="url" placeholder="https://"></label>
+    <label>Kdy jsem oslovil<input name="contacted_at" type="date" value="{{ today }}"></label>
+    <label>Jak<select name="channel">
+      {% for ch in pipe.CHANNELS %}<option value="{{ ch }}" {% if ch == 'email' %}selected{% endif %}>{{ pipe.CHANNEL_LABELS[ch] }}</option>{% endfor %}
+    </select></label>
+    <label>Fáze<select name="stage">
+      {% for st in pipe.ALL_STAGES %}<option value="{{ st }}">{{ pipe.LABELS[st] }}</option>{% endfor %}
+    </select></label>
+    <label class="wide">Poznámka<input name="note" placeholder="komu jsem psal, co jsem poslal…"></label>
+    <button type="submit">Přidat</button>
+  </form>
+</details>
+{% endblock %}

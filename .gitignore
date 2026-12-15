@@ -222,3 +222,10 @@ data/
 
 # Job Hunter – osobní data
 profile.md
+
+# evaluace: texty inzerátů ani výsledky běhů se neverzují (repo je veřejné).
+# Verzuje se jen evals/labels.jsonl — odpracované štítkování.
+# Dataset se znovu sestaví: python evals/build_dataset.py --db <dump>
+evals/dataset.jsonl
+evals/results/
+evals/*.jsonl.tmp

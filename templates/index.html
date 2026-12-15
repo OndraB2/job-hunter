@@ -1,12 +1,7 @@
-<!doctype html>
-<html lang="cs">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Job Hunter</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-<body>
+{% extends "base.html" %}
+{% set page = "jobs" %}
+
+{% block content %}
 <header class="top">
   <div>
     <h1>Job Hunter</h1>
@@ -49,6 +44,15 @@
     <option value="starred" {% if f.status == 'starred' %}selected{% endif %}>★ Zajímavé</option>
     <option value="hidden" {% if f.status == 'hidden' %}selected{% endif %}>Skryté</option>
   </select>
+  <select name="contact" title="Stav v trackeru oslovených">
+    <option value="">Oslovení: vše</option>
+    <option value="none" {% if f.contact == 'none' %}selected{% endif %}>Ještě neoslovené</option>
+    <option value="any" {% if f.contact == 'any' %}selected{% endif %}>Oslovené</option>
+    <option value="open" {% if f.contact == 'open' %}selected{% endif %}>Běžící řízení</option>
+    {% for st in pipe.ALL_STAGES %}
+      <option value="{{ st }}" {% if f.contact == st %}selected{% endif %}>— {{ pipe.LABELS[st] }}</option>
+    {% endfor %}
+  </select>
   <select name="sort">
     <option value="new" {% if f.sort == 'new' %}selected{% endif %}>Nejnovější</option>
     <option value="ai" {% if f.sort == 'ai' %}selected{% endif %}>AI relevance</option>
@@ -84,6 +88,8 @@
         </span>
       </div>
       <div class="meta">
+        {% if j.app_stage %}<a class="stage stage-{{ j.app_stage }}"
+          href="{{ url_for('application_detail', app_id=j.app_id) }}">{{ pipe.LABELS[j.app_stage] }}</a> {% endif %}
         <strong>{{ j.company or '—' }}</strong>
         {% if j.location %}· {{ j.location }}{% endif %}
         {% if j.salary %}· <span class="salary">{{ j.salary }}</span>{% endif %}
@@ -107,6 +113,13 @@
       <div class="actions">
         <button class="act" data-status="{{ '' if j.status == 'starred' else 'starred' }}" title="Zajímavé">{{ '★' if j.status == 'starred' else '☆' }}</button>
         <button class="act" data-status="{{ '' if j.status == 'hidden' else 'hidden' }}" title="{{ 'Obnovit' if j.status == 'hidden' else 'Skrýt' }}">{{ '↺' if j.status == 'hidden' else '✕' }}</button>
+        {% if j.app_id %}
+          <a class="act tracked" href="{{ url_for('application_detail', app_id=j.app_id) }}" title="Otevřít v trackeru">✉</a>
+        {% else %}
+          <form method="post" action="{{ url_for('track_job', job_id=j.id) }}" class="inline">
+            <button class="act" title="Oslovil jsem – založit v trackeru">✉</button>
+          </form>
+        {% endif %}
       </div>
     </div>
   </li>
@@ -114,7 +127,9 @@
   <li class="empty">Žádné nabídky. Zkus upravit filtry nebo spustit scraping.</li>
 {% endfor %}
 </ul>
+{% endblock %}
 
+{% block scripts %}
 <script>
 document.querySelectorAll('.act').forEach(btn => btn.addEventListener('click', async () => {
   const li = btn.closest('.job');
@@ -131,5 +146,4 @@ const poll = setInterval(async () => {
 }, 2000);
 {% endif %}
 </script>
-</body>
-</html>
+{% endblock %}

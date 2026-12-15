@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 import config
 from .models import Job
-from . import workmode
+from . import pipeline, workmode
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS jobs (
@@ -38,6 +38,33 @@ CREATE TABLE IF NOT EXISTS runs (
     finished_at TEXT,
     summary TEXT DEFAULT ''
 );
+-- Tracker oslovených nabídek. job_id je NULL u ručně přidaných (LinkedIn, doporučení…);
+-- firma/pozice/url se kopírují z jobs při založení, aby záznam dával smysl i sám o sobě.
+CREATE TABLE IF NOT EXISTS applications (
+    id INTEGER PRIMARY KEY,
+    job_id INTEGER UNIQUE,         -- SQLite dovolí víc NULL → ručních záznamů může být kolik chce
+    company TEXT DEFAULT '',
+    title TEXT DEFAULT '',
+    url TEXT DEFAULT '',
+    source TEXT DEFAULT '',        -- portál z jobs, nebo 'manual'
+    stage TEXT NOT NULL DEFAULT 'applied',
+    channel TEXT DEFAULT '',       -- jak jsem oslovil (portal/email/linkedin/referral/other)
+    contacted_at TEXT NOT NULL,    -- YYYY-MM-DD
+    replied_at TEXT,               -- první odpověď firmy, doplní se při přechodu do fáze
+    next_step_at TEXT,             -- domluvený další krok (pohovor, follow-up)
+    notes TEXT DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS app_events (
+    id INTEGER PRIMARY KEY,
+    application_id INTEGER NOT NULL,
+    at TEXT NOT NULL,              -- YYYY-MM-DD, kdy se to stalo
+    stage TEXT DEFAULT '',         -- fáze, do které se přešlo ('' = jen poznámka)
+    note TEXT DEFAULT '',
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_app_events ON app_events(application_id);
 """
 
 
@@ -150,48 +177,60 @@ def set_status(job_id: int, status: str) -> None:
 
 def query(tech: str = "", source: str = "", role: str = "", q: str = "", days: int = 0,
           mode: str = "", ai: str = "", status: str = "", active_days: int = 14, sort: str = "new",
-          min_score: int = config.MIN_SCORE) -> list[sqlite3.Row]:
-    where, args = ["score >= ?"], [max(min_score, 1)]
+          contact: str = "", min_score: int = config.MIN_SCORE) -> list[sqlite3.Row]:
+    # sloupce se kvalifikují (j./a.): applications mají taky source, title, company, url
+    where, args = ["j.score >= ?"], [max(min_score, 1)]
     if tech:
-        where.append("tags LIKE ?"); args.append(f"%,{tech},%")
+        where.append("j.tags LIKE ?"); args.append(f"%,{tech},%")
     if source:
-        where.append("source=?"); args.append(source)
+        where.append("j.source=?"); args.append(source)
     if role:
-        where.append("role=?"); args.append(role)
+        where.append("j.role=?"); args.append(role)
     if q:
-        where.append("(title LIKE ? OR company LIKE ? OR location LIKE ? OR description LIKE ?)")
+        where.append("(j.title LIKE ? OR j.company LIKE ? OR j.location LIKE ? OR j.description LIKE ?)")
         args += [f"%{q}%"] * 4
     if days:
-        where.append("first_seen >= ?")
+        where.append("j.first_seen >= ?")
         args.append((datetime.now() - timedelta(days=days)).isoformat(timespec="seconds"))
     if active_days:
-        where.append("last_seen >= ?")
+        where.append("j.last_seen >= ?")
         args.append((datetime.now() - timedelta(days=active_days)).isoformat(timespec="seconds"))
     if mode == "unknown":
-        where.append("work_mode=''")
+        where.append("j.work_mode=''")
     elif mode == "remote_hybrid":
-        where.append("(work_mode LIKE '%,remote,%' OR work_mode LIKE '%,hybrid,%')")
+        where.append("(j.work_mode LIKE '%,remote,%' OR j.work_mode LIKE '%,hybrid,%')")
     elif mode in workmode.MODES:
-        where.append("work_mode LIKE ?"); args.append(f"%,{mode},%")
+        where.append("j.work_mode LIKE ?"); args.append(f"%,{mode},%")
     if ai == "match":
-        where.append("ai_verdict='match'")
+        where.append("j.ai_verdict='match'")
     elif ai == "maybe":
-        where.append("ai_verdict IN ('match', 'maybe')")
+        where.append("j.ai_verdict IN ('match', 'maybe')")
     elif ai == "no":
-        where.append("ai_verdict='no'")
+        where.append("j.ai_verdict='no'")
     elif ai == "pending":
-        where.append("ai_at IS NULL")
+        where.append("j.ai_at IS NULL")
     if status == "hidden":
-        where.append("status='hidden'")
+        where.append("j.status='hidden'")
     elif status == "starred":
-        where.append("status='starred'")
+        where.append("j.status='starred'")
     else:
-        where.append("status<>'hidden'")
-    order = {"new": "first_seen DESC, score DESC", "score": "score DESC, first_seen DESC",
-             "company": "company COLLATE NOCASE, title",
-             "ai": "ai_score IS NULL, ai_score DESC, score DESC"}.get(sort, "first_seen DESC")
-    sql = (f"SELECT id, source, title, url, company, location, salary, work_mode, tags, role, score,"
-           f" ai_score, ai_verdict, ai_data, status, first_seen, last_seen FROM jobs WHERE {' AND '.join(where)} ORDER BY {order}")
+        where.append("j.status<>'hidden'")
+    if contact == "none":
+        where.append("a.id IS NULL")
+    elif contact == "any":
+        where.append("a.id IS NOT NULL")
+    elif contact == "open":
+        where.append(f"a.stage IN ({','.join('?' * len(pipeline.STAGES))})"); args += list(pipeline.STAGES)
+    elif contact in pipeline.ALL_STAGES:
+        where.append("a.stage=?"); args.append(contact)
+    order = {"new": "j.first_seen DESC, j.score DESC", "score": "j.score DESC, j.first_seen DESC",
+             "company": "j.company COLLATE NOCASE, j.title",
+             "ai": "j.ai_score IS NULL, j.ai_score DESC, j.score DESC"}.get(sort, "j.first_seen DESC")
+    sql = (f"SELECT j.id, j.source, j.title, j.url, j.company, j.location, j.salary, j.work_mode,"
+           f" j.tags, j.role, j.score, j.ai_score, j.ai_verdict, j.ai_data, j.status,"
+           f" j.first_seen, j.last_seen, a.id AS app_id, a.stage AS app_stage"
+           f" FROM jobs j LEFT JOIN applications a ON a.job_id = j.id"
+           f" WHERE {' AND '.join(where)} ORDER BY {order}")
     with connect() as c:
         return c.execute(sql, args).fetchall()
 
@@ -211,3 +250,134 @@ def start_run() -> int:
 def finish_run(run_id: int, summary: str) -> None:
     with connect() as c:
         c.execute("UPDATE runs SET finished_at=?, summary=? WHERE id=?", (now(), summary, run_id))
+
+
+# --- tracker oslovených nabídek -------------------------------------------------
+
+APP_FIELDS = ("id", "job_id", "company", "title", "url", "source", "stage", "channel",
+              "contacted_at", "replied_at", "next_step_at", "notes", "created_at", "updated_at")
+APP_COLS = ", ".join(APP_FIELDS)
+
+
+def application(app_id: int) -> sqlite3.Row | None:
+    with connect() as c:
+        return c.execute(f"SELECT {APP_COLS} FROM applications WHERE id=?", (app_id,)).fetchone()
+
+
+def application_for_job(job_id: int) -> sqlite3.Row | None:
+    with connect() as c:
+        return c.execute(f"SELECT {APP_COLS} FROM applications WHERE job_id=?", (job_id,)).fetchone()
+
+
+def applications(stage: str = "", q: str = "") -> list[dict]:
+    """Záznamy trackeru i s historií fází (`reached` = nejdál dosažená fáze)."""
+    where, args = ["1=1"], []
+    if stage == "open":
+        where.append(f"a.stage IN ({','.join('?' * len(pipeline.STAGES))})"); args += list(pipeline.STAGES)
+    elif stage == "closed":
+        where.append(f"a.stage IN ({','.join('?' * len(pipeline.OUTCOMES))})"); args += list(pipeline.OUTCOMES)
+    elif stage in pipeline.ALL_STAGES:
+        where.append("a.stage=?"); args.append(stage)
+    if q:
+        where.append("(a.company LIKE ? OR a.title LIKE ? OR a.notes LIKE ?)")
+        args += [f"%{q}%"] * 3
+    cols = ", ".join(f"a.{f}" for f in APP_FIELDS)
+    sql = (f"SELECT {cols},"
+           f" (SELECT GROUP_CONCAT(DISTINCT e.stage) FROM app_events e"
+           f"  WHERE e.application_id = a.id) AS history,"
+           f" j.ai_score, j.ai_verdict, j.location, j.work_mode"
+           f" FROM applications a LEFT JOIN jobs j ON j.id = a.job_id"
+           f" WHERE {' AND '.join(where)}"
+           f" ORDER BY a.next_step_at IS NULL, a.next_step_at, a.contacted_at DESC, a.id DESC")
+    with connect() as c:
+        rows = c.execute(sql, args).fetchall()
+    return [with_progress(r) for r in rows]
+
+
+def with_progress(row: sqlite3.Row) -> dict:
+    """Doplní dict o odvozené údaje: nejdál dosažená fáze, stáří, čekací doba."""
+    d = dict(row)
+    history = [s for s in (d.pop("history", None) or "").split(",") if s]
+    d["reached"] = pipeline.reached_rank(d["stage"], history)
+    d["open"] = pipeline.is_open(d["stage"])
+    d["days_waiting"] = pipeline.days_since(d["contacted_at"])
+    d["reply_days"] = pipeline.days_between(d["contacted_at"], d["replied_at"])
+    return d
+
+
+def application_events(app_id: int) -> list[sqlite3.Row]:
+    with connect() as c:
+        return c.execute("SELECT id, at, stage, note, created_at FROM app_events"
+                         " WHERE application_id=? ORDER BY at, id", (app_id,)).fetchall()
+
+
+def create_application(job_id: int | None = None, company: str = "", title: str = "", url: str = "",
+                       source: str = "", channel: str = "", contacted_at: str = "",
+                       stage: str = "applied", note: str = "") -> int:
+    """Založí záznam trackeru. U job_id se firma/pozice/url doplní z nabídky."""
+    ts, day = now(), contacted_at or pipeline.today()
+    with connect() as c:
+        if job_id:
+            existing = c.execute("SELECT id FROM applications WHERE job_id=?", (job_id,)).fetchone()
+            if existing:
+                return existing["id"]
+            j = c.execute("SELECT title, company, url, source FROM jobs WHERE id=?", (job_id,)).fetchone()
+            if j:
+                title, company = title or j["title"], company or j["company"]
+                url, source = url or j["url"], source or j["source"]
+        app_id = c.execute(
+            "INSERT INTO applications (job_id, company, title, url, source, stage, channel,"
+            " contacted_at, replied_at, notes, created_at, updated_at)"
+            " VALUES (?,?,?,?,?,?,?,?,?,'',?,?)",
+            (job_id, company, title, url, source or "manual", stage, channel, day,
+             day if pipeline.RANK.get(stage, 0) >= pipeline.REPLIED_RANK else None, ts, ts),
+        ).lastrowid
+        c.execute("INSERT INTO app_events (application_id, at, stage, note, created_at)"
+                  " VALUES (?,?,?,?,?)", (app_id, day, stage, note, ts))
+    return app_id
+
+
+def set_stage(app_id: int, stage: str, at: str = "", note: str = "") -> None:
+    """Posune záznam do fáze a zapíše to do historie. První odpověď firmy se datuje sama."""
+    ts, day = now(), at or pipeline.today()
+    with connect() as c:
+        row = c.execute("SELECT replied_at FROM applications WHERE id=?", (app_id,)).fetchone()
+        if row is None:
+            return
+        replied = row["replied_at"]
+        if not replied and pipeline.RANK.get(stage, 0) >= pipeline.REPLIED_RANK:
+            replied = day
+        c.execute("UPDATE applications SET stage=?, replied_at=?, updated_at=? WHERE id=?",
+                  (stage, replied, ts, app_id))
+        c.execute("INSERT INTO app_events (application_id, at, stage, note, created_at)"
+                  " VALUES (?,?,?,?,?)", (app_id, day, stage, note, ts))
+
+
+def add_event(app_id: int, note: str, at: str = "") -> None:
+    """Poznámka do historie bez změny fáze."""
+    with connect() as c:
+        c.execute("INSERT INTO app_events (application_id, at, stage, note, created_at)"
+                  " VALUES (?,?,'',?,?)", (app_id, at or pipeline.today(), note, now()))
+
+
+def update_application(app_id: int, **fields) -> None:
+    allowed = {"company", "title", "url", "channel", "contacted_at", "replied_at",
+               "next_step_at", "notes"}
+    data = {k: v for k, v in fields.items() if k in allowed}
+    if not data:
+        return
+    sets = ", ".join(f"{k}=?" for k in data)
+    with connect() as c:
+        c.execute(f"UPDATE applications SET {sets}, updated_at=? WHERE id=?",
+                  (*data.values(), now(), app_id))
+
+
+def delete_application(app_id: int) -> None:
+    with connect() as c:
+        c.execute("DELETE FROM app_events WHERE application_id=?", (app_id,))
+        c.execute("DELETE FROM applications WHERE id=?", (app_id,))
+
+
+def pipeline_summary(apps: list[dict] | None = None) -> dict:
+    """Statistika trychtýře. `apps` lze předat, pokud je pohled už načetl."""
+    return pipeline.summarize(applications() if apps is None else apps)
