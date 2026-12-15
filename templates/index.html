@@ -131,7 +131,8 @@
 
 {% block scripts %}
 <script>
-document.querySelectorAll('.act').forEach(btn => btn.addEventListener('click', async () => {
+// jen ★/✕ – ✉ je odkaz, resp. odeslání formuláře, a nesmí ho přebít reload
+document.querySelectorAll('.act[data-status]').forEach(btn => btn.addEventListener('click', async () => {
   const li = btn.closest('.job');
   const body = new URLSearchParams({status: btn.dataset.status});
   await fetch(`/jobs/${li.dataset.id}/status`, {method: 'POST', body, headers: {'X-Requested-With': 'fetch'}});

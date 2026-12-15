@@ -136,3 +136,28 @@ def test_migration_adds_column_to_existing_db(tmp_path, monkeypatch):
     app_id = db.create_application(company="Acme")
     db.update_application(app_id, cover_letter="text")
     assert db.application(app_id)["cover_letter"] == "text"
+
+
+def test_envelope_is_not_caught_by_status_handler(tmp_db):
+    """✉ musí vést rovnou na detail – globální handler pro ★/✕ ho nesmí přebít reloadem."""
+    import re
+
+    from app import app
+
+    job(tmp_db)
+    html = app.test_client().get("/?weak=1").text
+    # handler je zúžený na tlačítka, která status opravdu mají
+    assert "querySelectorAll('.act[data-status]')" in html
+    acts = re.findall(r'<(?:button|a)([^>]*class="act[^"]*"[^>]*)>', html)
+    envelopes = [a for a in acts if "data-status" not in a]
+    assert envelopes, "✉ v seznamu chybí"
+    assert all("✉" not in a or "data-status" not in a for a in acts)
+
+
+def test_track_button_redirects_to_detail(tmp_db):
+    from app import app
+
+    job_id = job(tmp_db)
+    r = app.test_client().post(f"/jobs/{job_id}/track")
+    assert r.status_code == 302
+    assert r.headers["Location"] == f"/tracker/{tmp_db.application_for_job(job_id)['id']}"
