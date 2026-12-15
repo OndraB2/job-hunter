@@ -88,6 +88,8 @@ konce řízení:  Zamítli mě · Odmítl jsem · Neozvali se
   z toho se počítá průměrná doba do odpovědi.
 - **Follow-up:** co běží a firma mlčí déle než 10 dní (`FOLLOWUP_DAYS` v `jobhunter/pipeline.py`),
   se vypíše nahoře na trackeru i v navigaci. Jedním tlačítkem to jde odepsat jako „Neozvali se“.
+- **Motivační dopis**, který jsi firmě poslal, se ukládá u záznamu – dá se k němu vrátit
+  před pohovorem i při psaní dalšího. V seznamu je u takových záznamů odkaz „motivační dopis“.
 - **Historie** u každého záznamu: kdy co proběhlo, plus poznámky bez změny fáze
   („poslal jsem follow-up“). Pole **Další krok** (datum pohovoru) se vypíše v „Nadcházejících krocích“.
 - V seznamu nabídek je u oslovených štítek fáze a filtr **Oslovení** – mimo jiné

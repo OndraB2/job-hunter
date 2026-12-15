@@ -188,16 +188,19 @@ def application_note(app_id: int):
 
 @app.post("/tracker/<int:app_id>/edit")
 def application_edit(app_id: int):
-    db.update_application(
-        app_id,
-        company=request.form.get("company", "").strip(),
-        title=request.form.get("title", "").strip(),
-        url=request.form.get("url", "").strip(),
-        channel=_choice(request.form.get("channel"), pipeline.CHANNELS),
-        contacted_at=_day(request.form.get("contacted_at")),
-        next_step_at=_day(request.form.get("next_step_at"), allow_empty=True),
-        notes=request.form.get("notes", "").strip())
-    return redirect(url_for("application_detail", app_id=app_id))
+    """Uloží jen pole, která formulář poslal – stránka má víc samostatných formulářů."""
+    data = {k: request.form[k].strip() for k in ("company", "title", "url", "notes", "cover_letter")
+            if k in request.form}
+    if "channel" in request.form:
+        data["channel"] = _choice(request.form.get("channel"), pipeline.CHANNELS)
+    if "contacted_at" in request.form:
+        data["contacted_at"] = _day(request.form.get("contacted_at"))
+    if "next_step_at" in request.form:
+        data["next_step_at"] = _day(request.form.get("next_step_at"), allow_empty=True)
+    db.update_application(app_id, **data)
+    # po uložení dopisu zpět k dopisu, ne na začátek stránky
+    anchor = "#dopis" if "cover_letter" in data else ""
+    return redirect(url_for("application_detail", app_id=app_id) + anchor)
 
 
 @app.post("/tracker/<int:app_id>/delete")

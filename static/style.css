@@ -131,3 +131,4 @@ button:disabled { opacity: .6; cursor: progress; }
                padding-left: 12px; border-left: 2px solid var(--border); }
 .timeline .when { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
 .timeline .what { flex: 1 1 200px; }
+.letter { font: inherit; line-height: 1.5; width: 100%; resize: vertical; white-space: pre-wrap; }

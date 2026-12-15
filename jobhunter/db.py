@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS applications (
     replied_at TEXT,               -- první odpověď firmy, doplní se při přechodu do fáze
     next_step_at TEXT,             -- domluvený další krok (pohovor, follow-up)
     notes TEXT DEFAULT '',
+    cover_letter TEXT DEFAULT '',   -- motivační dopis, který jsem poslal
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -84,16 +85,23 @@ def connect():
         conn.close()
 
 
+# Sloupce přidané až po prvním vydání. CREATE TABLE je v SCHEMA, tohle dohání existující DB.
+MIGRATIONS = {
+    "jobs": [("work_mode", "TEXT DEFAULT ''"), ("ai_score", "INTEGER"),
+             ("ai_verdict", "TEXT DEFAULT ''"), ("ai_data", "TEXT DEFAULT ''"),
+             ("ai_model", "TEXT DEFAULT ''"), ("ai_at", "TEXT")],
+    "applications": [("cover_letter", "TEXT DEFAULT ''")],
+}
+
+
 def init() -> None:
     with connect() as c:
         c.executescript(SCHEMA)
-        # migrace starší DB: doplnit chybějící sloupce
-        cols = {r["name"] for r in c.execute("PRAGMA table_info(jobs)")}
-        for name, ddl in [("work_mode", "TEXT DEFAULT ''"), ("ai_score", "INTEGER"),
-                          ("ai_verdict", "TEXT DEFAULT ''"), ("ai_data", "TEXT DEFAULT ''"),
-                          ("ai_model", "TEXT DEFAULT ''"), ("ai_at", "TEXT")]:
-            if name not in cols:
-                c.execute(f"ALTER TABLE jobs ADD COLUMN {name} {ddl}")
+        for table, columns in MIGRATIONS.items():
+            cols = {r["name"] for r in c.execute(f"PRAGMA table_info({table})")}
+            for name, ddl in columns:
+                if name not in cols:
+                    c.execute(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}")
 
 
 def known_descriptions(source: str) -> dict[str, str]:
@@ -255,7 +263,8 @@ def finish_run(run_id: int, summary: str) -> None:
 # --- tracker oslovených nabídek -------------------------------------------------
 
 APP_FIELDS = ("id", "job_id", "company", "title", "url", "source", "stage", "channel",
-              "contacted_at", "replied_at", "next_step_at", "notes", "created_at", "updated_at")
+              "contacted_at", "replied_at", "next_step_at", "notes", "cover_letter",
+              "created_at", "updated_at")
 APP_COLS = ", ".join(APP_FIELDS)
 
 
@@ -362,7 +371,7 @@ def add_event(app_id: int, note: str, at: str = "") -> None:
 
 def update_application(app_id: int, **fields) -> None:
     allowed = {"company", "title", "url", "channel", "contacted_at", "replied_at",
-               "next_step_at", "notes"}
+               "next_step_at", "notes", "cover_letter"}
     data = {k: v for k, v in fields.items() if k in allowed}
     if not data:
         return

@@ -95,6 +95,7 @@
         Osloveno {{ a.contacted_at }}{% if a.channel %} · {{ pipe.CHANNEL_LABELS[a.channel] }}{% endif %}
         {% if a.replied_at %}· odpověď za {{ a.reply_days|dny }}{% elif a.open %}· {{ a.days_waiting|dny }} bez odpovědi{% endif %}
         {% if a.next_step_at %}· <strong>další krok {{ a.next_step_at }}</strong>{% endif %}
+        {% if a.cover_letter %}· <a href="{{ url_for('application_detail', app_id=a.id) }}#dopis">motivační dopis</a>{% endif %}
       </p>
       {% if a.notes %}<p class="note small">{{ a.notes }}</p>{% endif %}
     </div>

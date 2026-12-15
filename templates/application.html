@@ -50,6 +50,17 @@
   </form>
 </section>
 
+<section class="panel" id="dopis">
+  <h2>Motivační dopis</h2>
+  <p class="muted small">Co jsem téhle firmě poslal. Zůstane u záznamu, ať se k tomu dá vrátit
+    před pohovorem nebo při psaní dalšího.</p>
+  <form method="post" action="{{ url_for('application_edit', app_id=a.id) }}" class="grid-form">
+    <label class="wide"><textarea name="cover_letter" rows="14" class="letter"
+      placeholder="Dobrý den,&#10;&#10;reaguji na vaši nabídku…">{{ a.cover_letter }}</textarea></label>
+    <button type="submit">Uložit dopis</button>
+  </form>
+</section>
+
 <section class="panel">
   <h2>Údaje</h2>
   <form method="post" action="{{ url_for('application_edit', app_id=a.id) }}" class="grid-form">

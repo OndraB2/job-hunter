@@ -107,3 +107,32 @@ def test_delete_removes_history(tmp_db):
     tmp_db.delete_application(app_id)
     assert tmp_db.application(app_id) is None
     assert tmp_db.application_events(app_id) == []
+
+
+def test_cover_letter_roundtrip(tmp_db):
+    app_id = tmp_db.create_application(company="Acme")
+    assert tmp_db.application(app_id)["cover_letter"] == ""
+    letter = "Dobrý den,\n\nreaguji na vaši nabídku…\n\nS pozdravem"
+    tmp_db.update_application(app_id, cover_letter=letter)
+    assert tmp_db.application(app_id)["cover_letter"] == letter
+    # uložení dopisu nesmí přepsat ostatní pole
+    tmp_db.update_application(app_id, notes="poznámka")
+    assert tmp_db.application(app_id)["cover_letter"] == letter
+
+
+def test_migration_adds_column_to_existing_db(tmp_path, monkeypatch):
+    """DB založená před motivačními dopisy se musí doplnit, ne spadnout."""
+    import sqlite3
+    import config
+    from jobhunter import db
+
+    path = tmp_path / "stara.sqlite3"
+    monkeypatch.setattr(config, "DB_PATH", path)
+    db.init()
+    with sqlite3.connect(path) as c:  # simuluj starší schéma bez sloupce
+        c.execute("ALTER TABLE applications DROP COLUMN cover_letter")
+        assert "cover_letter" not in {r[1] for r in c.execute("PRAGMA table_info(applications)")}
+    db.init()
+    app_id = db.create_application(company="Acme")
+    db.update_application(app_id, cover_letter="text")
+    assert db.application(app_id)["cover_letter"] == "text"
