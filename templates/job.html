@@ -11,6 +11,12 @@
       {% if j.location %}· {{ j.location }}{% endif %}
       {% if j.salary %}· <span class="salary">{{ j.salary }}</span>{% endif %}
     </p>
+    {% if j.app_id %}
+      <p class="muted small">Řekl jsem si o
+        {% if j.asked %}<span class="salary">{{ j.asked }}</span>
+        {% else %}<a href="{{ url_for('application_detail', app_id=j.app_id) }}#plat">zatím nic zapsaného</a>{% endif %}
+        · <a href="{{ url_for('application_detail', app_id=j.app_id) }}#plat">upravit</a></p>
+    {% endif %}
     <div class="title-row">
       {% if j.ai %}<span class="ai ai-{{ j.ai_verdict }}" title="AI relevance vůči profilu">AI {{ j.ai_score }}</span>{% endif %}
       <span class="modes">

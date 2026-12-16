@@ -61,6 +61,32 @@
   </form>
 </section>
 
+<section class="panel" id="plat">
+  <h2>Platové ohodnocení</h2>
+  <p class="muted small">Kolik jsem firmě řekl. Horní hranici vyplň jen u rozsahu,
+    jinak stačí jedna částka.</p>
+  <form method="post" action="{{ url_for('application_edit', app_id=a.id) }}" class="grid-form">
+    <input type="hidden" name="asked" value="1">
+    <label>Částka / od<input name="asked_min" inputmode="numeric" placeholder="90 000"
+      value="{{ a.asked_min or '' }}"></label>
+    <label>Do (jen u rozsahu)<input name="asked_max" inputmode="numeric" placeholder="110 000"
+      value="{{ a.asked_max or '' }}"></label>
+    <label>Za co<select name="asked_unit">
+      {% for u, label in pipe.UNIT_LABELS.items() %}
+        <option value="{{ u }}" {% if a.asked_unit == u %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select></label>
+    <div class="checks">
+      <label class="check"><input type="checkbox" name="asked_ico" value="1"
+        {% if a.asked_ico %}checked{% endif %}> IČO</label>
+      <label class="check"><input type="checkbox" name="asked_hpp" value="1"
+        {% if a.asked_hpp %}checked{% endif %}> HPP</label>
+    </div>
+    <button type="submit">Uložit</button>
+  </form>
+  {% if a.asked %}<p class="muted small">Řekl jsem: <span class="salary">{{ a.asked }}</span></p>{% endif %}
+</section>
+
 <section class="panel">
   <h2>Údaje</h2>
   <form method="post" action="{{ url_for('application_edit', app_id=a.id) }}" class="grid-form">

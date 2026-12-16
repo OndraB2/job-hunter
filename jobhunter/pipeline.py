@@ -1,6 +1,8 @@
 """Tracker oslovených nabídek: fáze výběrového řízení a statistiky trychtýře."""
 from datetime import date, datetime, timedelta
 
+import config
+
 # Postup řízením. Pořadí určuje trychtýř – každá fáze zahrnuje i ty předchozí.
 STAGES = ("applied", "replied", "call", "interview", "offer", "accepted")
 # Konce řízení. Nejsou fáze postupu: zamítnutí po pohovoru pohovor neruší.
@@ -32,6 +34,45 @@ CHANNEL_LABELS = {"portal": "Přes portál", "email": "E-mail", "linkedin": "Lin
 
 # Po kolika dnech bez odpovědi nabídnout follow-up.
 FOLLOWUP_DAYS = 10
+
+# Formy spolupráce, na které si můžu říct o peníze (klidně obě zároveň).
+FORMS = ("ico", "hpp")
+FORM_LABELS = {"ico": "IČO", "hpp": "HPP"}
+
+# Za co ta částka je. Na HPP typicky měsíc, na IČO hodina nebo člověkoden.
+UNITS = ("month", "hour", "md")
+UNIT_LABELS = {"": "Neuvedeno", "month": "za měsíc", "hour": "za hodinu", "md": "za MD (člověkoden)"}
+UNIT_SUFFIX = {"": "", "month": "/měs.", "hour": "/h", "md": "/MD"}
+
+
+def parse_amount(value: str) -> int | None:
+    """Částka z formuláře: '90 000', '90.000 Kč', '90k' se nepočítá – jen číslice rozhodují."""
+    digits = "".join(ch for ch in (value or "") if ch.isdigit())
+    return int(digits) if digits else None
+
+
+def normalize_range(low: int | None, high: int | None) -> tuple[int | None, int | None]:
+    """Hranice k uložení: prohozené se srovnají, jediná částka má horní mez None."""
+    amounts = sorted(a for a in (low, high) if a)
+    if not amounts:
+        return None, None
+    return amounts[0], (amounts[-1] if amounts[-1] != amounts[0] else None)
+
+
+def amount(n: int | None) -> str:
+    """90000 → '90 000' (nezlomitelné mezery, ať se číslo nezlomí přes řádek)."""
+    return f"{n:,}".replace(",", "\u00a0") if n else ""
+
+
+def salary_text(low: int | None, high: int | None, ico=False, hpp=False, unit="") -> str:
+    """Co jsem řekl, jednou větou: '90 000–110 000 Kč/měs. · HPP'. Bez údajů prázdný řetězec."""
+    forms = " / ".join(FORM_LABELS[f] for f, on in zip(FORMS, (ico, hpp)) if on)
+    low, high = normalize_range(low, high)
+    if low is None:
+        return forms  # jen forma spolupráce, částku jsem neřekl
+    span = f"{amount(low)}–{amount(high)}" if high else amount(low)
+    return (f"{span}\u00a0{config.SALARY_CURRENCY}{UNIT_SUFFIX.get(unit, '')}"
+            + (f" · {forms}" if forms else ""))
 
 
 def today() -> str:

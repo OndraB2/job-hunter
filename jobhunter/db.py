@@ -54,6 +54,12 @@ CREATE TABLE IF NOT EXISTS applications (
     next_step_at TEXT,             -- domluvený další krok (pohovor, follow-up)
     notes TEXT DEFAULT '',
     cover_letter TEXT DEFAULT '',   -- motivační dopis, který jsem poslal
+    -- platové ohodnocení, které jsem firmě řekl; u jediné částky zůstane asked_max NULL
+    asked_min INTEGER,
+    asked_max INTEGER,
+    asked_ico INTEGER DEFAULT 0,   -- řekl jsem to jako sazbu na IČO
+    asked_hpp INTEGER DEFAULT 0,   -- …a/nebo jako hrubou mzdu na HPP
+    asked_unit TEXT DEFAULT '',    -- za co ta částka je: 'month', 'hour', 'md'
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -90,7 +96,9 @@ MIGRATIONS = {
     "jobs": [("work_mode", "TEXT DEFAULT ''"), ("ai_score", "INTEGER"),
              ("ai_verdict", "TEXT DEFAULT ''"), ("ai_data", "TEXT DEFAULT ''"),
              ("ai_model", "TEXT DEFAULT ''"), ("ai_at", "TEXT")],
-    "applications": [("cover_letter", "TEXT DEFAULT ''")],
+    "applications": [("cover_letter", "TEXT DEFAULT ''"), ("asked_min", "INTEGER"),
+                     ("asked_max", "INTEGER"), ("asked_ico", "INTEGER DEFAULT 0"),
+                     ("asked_hpp", "INTEGER DEFAULT 0"), ("asked_unit", "TEXT DEFAULT ''")],
 }
 
 
@@ -182,7 +190,8 @@ def job(job_id: int) -> sqlite3.Row | None:
     """Celá nabídka včetně popisu (seznam popis nenačítá, byl by zbytečně velký)."""
     with connect() as c:
         return c.execute(
-            "SELECT j.*, a.id AS app_id, a.stage AS app_stage FROM jobs j"
+            "SELECT j.*, a.id AS app_id, a.stage AS app_stage, a.asked_min, a.asked_max,"
+            " a.asked_ico, a.asked_hpp, a.asked_unit FROM jobs j"
             " LEFT JOIN applications a ON a.job_id = j.id WHERE j.id=?", (job_id,)).fetchone()
 
 
@@ -260,7 +269,8 @@ def query(tech: str = "", source: str = "", role: str = "", q: str = "", days: i
              "ai": "j.ai_score IS NULL, j.ai_score DESC, j.score DESC"}.get(sort, "j.first_seen DESC")
     sql = (f"SELECT j.id, j.source, j.title, j.url, j.company, j.location, j.salary, j.work_mode,"
            f" j.tags, j.role, j.score, j.ai_score, j.ai_verdict, j.ai_data, j.status,"
-           f" j.first_seen, j.last_seen, a.id AS app_id, a.stage AS app_stage"
+           f" j.first_seen, j.last_seen, a.id AS app_id, a.stage AS app_stage,"
+           f" a.asked_min, a.asked_max, a.asked_ico, a.asked_hpp, a.asked_unit"
            f" FROM jobs j LEFT JOIN applications a ON a.job_id = j.id"
            f" WHERE {' AND '.join(where)} ORDER BY {order}")
     with connect() as c:
@@ -288,6 +298,7 @@ def finish_run(run_id: int, summary: str) -> None:
 
 APP_FIELDS = ("id", "job_id", "company", "title", "url", "source", "stage", "channel",
               "contacted_at", "replied_at", "next_step_at", "notes", "cover_letter",
+              "asked_min", "asked_max", "asked_ico", "asked_hpp", "asked_unit",
               "created_at", "updated_at")
 APP_COLS = ", ".join(APP_FIELDS)
 
@@ -335,6 +346,8 @@ def with_progress(row: sqlite3.Row) -> dict:
     d["open"] = pipeline.is_open(d["stage"])
     d["days_waiting"] = pipeline.days_since(d["contacted_at"])
     d["reply_days"] = pipeline.days_between(d["contacted_at"], d["replied_at"])
+    d["asked"] = pipeline.salary_text(d["asked_min"], d["asked_max"], d["asked_ico"],
+                                      d["asked_hpp"], d["asked_unit"])
     return d
 
 
@@ -395,7 +408,8 @@ def add_event(app_id: int, note: str, at: str = "") -> None:
 
 def update_application(app_id: int, **fields) -> None:
     allowed = {"company", "title", "url", "channel", "contacted_at", "replied_at",
-               "next_step_at", "notes", "cover_letter"}
+               "next_step_at", "notes", "cover_letter",
+               "asked_min", "asked_max", "asked_ico", "asked_hpp", "asked_unit"}
     data = {k: v for k, v in fields.items() if k in allowed}
     if not data:
         return

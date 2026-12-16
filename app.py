@@ -54,6 +54,25 @@ def _day(value: str | None, allow_empty: bool = False) -> str:
     return value
 
 
+def _asked(form) -> dict:
+    """Platové ohodnocení z formuláře. Prázdné dict, pokud ho formulář vůbec neposlal –
+    nezaškrtnutý checkbox se neposílá, takže se formulář hlásí skrytým polem `asked`."""
+    if "asked" not in form:
+        return {}
+    low, high = pipeline.normalize_range(pipeline.parse_amount(form.get("asked_min")),
+                                         pipeline.parse_amount(form.get("asked_max")))
+    return {"asked_min": low, "asked_max": high,
+            "asked_ico": 1 if form.get("asked_ico") else 0,
+            "asked_hpp": 1 if form.get("asked_hpp") else 0,
+            "asked_unit": _choice(form.get("asked_unit"), pipeline.UNITS)}
+
+
+def asked_text(row) -> str:
+    """Co jsem u nabídky řekl, jednou větou (prázdné, pokud nic nebo není v trackeru)."""
+    return pipeline.salary_text(row["asked_min"], row["asked_max"], row["asked_ico"],
+                                row["asked_hpp"], row["asked_unit"])
+
+
 def merge_duplicates(rows) -> list[dict]:
     """Stejná nabídka na více portálech (title+firma) → jeden řádek s odkazy na všechny zdroje."""
     merged: dict[tuple, dict] = {}
@@ -61,13 +80,15 @@ def merge_duplicates(rows) -> list[dict]:
         key = (r["title"].casefold().strip(), r["company"].casefold().strip())
         if key not in merged:
             merged[key] = {**dict(r), "also": [], "modes": workmode.from_db(r["work_mode"]),
-                           "ai": json.loads(r["ai_data"]) if r["ai_data"] else None}
+                           "ai": json.loads(r["ai_data"]) if r["ai_data"] else None,
+                           "asked": asked_text(r)}
         else:
             merged[key]["also"].append({"source": r["source"], "url": r["url"]})
             merged[key]["modes"] = workmode.merge(merged[key]["modes"], workmode.from_db(r["work_mode"]))
             # tracker visí na konkrétním id; po sloučení ho vezmi z toho řádku, kde je
             if r["app_id"] and not merged[key]["app_id"]:
-                merged[key].update(id=r["id"], app_id=r["app_id"], app_stage=r["app_stage"])
+                merged[key].update(id=r["id"], app_id=r["app_id"], app_stage=r["app_stage"],
+                                   asked=asked_text(r))
     return list(merged.values())
 
 
@@ -148,6 +169,7 @@ def tracker_new():
         contacted_at=_day(request.form.get("contacted_at")),
         stage=_choice(request.form.get("stage"), pipeline.ALL_STAGES, "applied"),
         note=request.form.get("note", "").strip())
+    db.update_application(app_id, **_asked(request.form))
     return redirect(url_for("application_detail", app_id=app_id))
 
 
@@ -159,6 +181,7 @@ def job_detail(job_id: int):
     j = dict(row)
     j["modes"] = workmode.from_db(j["work_mode"])
     j["ai"] = json.loads(j["ai_data"]) if j["ai_data"] else None
+    j["asked"] = asked_text(j)
     return render_template("job.html", j=j, pipe=pipeline, sources=SOURCE_LABELS,
                            mode_labels=workmode.LABELS, primary=set(config.PRIMARY_TECH),
                            also=db.same_ad_elsewhere(job_id))
@@ -211,9 +234,10 @@ def application_edit(app_id: int):
         data["contacted_at"] = _day(request.form.get("contacted_at"))
     if "next_step_at" in request.form:
         data["next_step_at"] = _day(request.form.get("next_step_at"), allow_empty=True)
+    data.update(_asked(request.form))
     db.update_application(app_id, **data)
-    # po uložení dopisu zpět k dopisu, ne na začátek stránky
-    anchor = "#dopis" if "cover_letter" in data else ""
+    # po uložení zpět k té sekci, která se ukládala, ne na začátek stránky
+    anchor = "#dopis" if "cover_letter" in data else "#plat" if "asked_min" in data else ""
     return redirect(url_for("application_detail", app_id=app_id) + anchor)
 
 

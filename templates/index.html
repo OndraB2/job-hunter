@@ -95,6 +95,7 @@
         <strong>{{ j.company or '—' }}</strong>
         {% if j.location %}· {{ j.location }}{% endif %}
         {% if j.salary %}· <span class="salary">{{ j.salary }}</span>{% endif %}
+        {% if j.asked %}· řekl jsem <span class="salary">{{ j.asked }}</span>{% endif %}
       </div>
       {% if j.ai %}
       <p class="ai-reason">{{ j.ai.reason }}

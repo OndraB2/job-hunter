@@ -64,6 +64,9 @@ MAX_PAGES = 20  # max stránek výsledků na jeden dotaz (Jobs.cz má ~30 nabíd
 FETCH_DETAILS = True  # stahovat detail nové nabídky (popis) pro přesnější matching
 DETAIL_WORKERS = 4
 
+# Měna, ve které si zapisuji, kolik jsem firmě řekl (tracker).
+SALARY_CURRENCY = "Kč"
+
 # Minimální skóre pro zobrazení ve webu (python v názvu = 10, jen v popisu = 4,
 # backend/fullstack role +8, obecný developer +4). Slabší shody jdou zobrazit přepínačem.
 MIN_SCORE = 8

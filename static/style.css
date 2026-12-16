@@ -118,6 +118,10 @@ button:disabled { opacity: .6; cursor: progress; }
 .grid-form input, .grid-form select, .grid-form textarea { font: inherit; padding: 6px 8px;
   border-radius: 7px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
 .grid-form button { align-self: end; }
+/* zaškrtávátka v mřížce: popisek vedle boxu, ne nad ním (label je jinak sloupec) */
+.grid-form .checks { display: flex; gap: 16px; align-items: center; padding-bottom: 7px; }
+.grid-form .check { flex-direction: row; align-items: center; gap: 6px; color: var(--text); font-size: 14px; }
+.grid-form .check input { width: auto; }
 
 .job.closed { opacity: .72; }
 .note { margin: 4px 0 0; color: var(--muted); white-space: pre-wrap; }

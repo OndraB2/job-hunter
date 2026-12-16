@@ -161,3 +161,87 @@ def test_track_button_redirects_to_detail(tmp_db):
     r = app.test_client().post(f"/jobs/{job_id}/track")
     assert r.status_code == 302
     assert r.headers["Location"] == f"/tracker/{tmp_db.application_for_job(job_id)['id']}"
+
+
+def test_parse_amount_ignores_formatting():
+    assert pipeline.parse_amount("90 000 Kč") == 90000
+    assert pipeline.parse_amount("90.000") == 90000
+    assert pipeline.parse_amount("") is None
+    assert pipeline.parse_amount("nevím") is None
+
+
+def test_salary_text_handles_range_and_forms():
+    def t(*args, **kw):
+        return pipeline.salary_text(*args, **kw).replace("\u00a0", " ")
+
+    assert t(90000, 110000, hpp=True, unit="month") == "90 000–110 000 Kč/měs. · HPP"
+    assert t(1200, None, ico=True, unit="hour") == "1 200 Kč/h · IČO"
+    assert t(9600, None, ico=True, unit="md") == "9 600 Kč/MD · IČO"
+    assert t(95000, None, ico=True, hpp=True) == "95 000 Kč · IČO / HPP"  # jednotka nepovinná
+    assert t(95000, 95000) == "95 000 Kč"           # stejné hranice = jedna částka
+    assert t(110000, 90000) == "90 000–110 000 Kč"  # prohozené hranice se srovnají
+    assert t(None, None, ico=True) == "IČO"         # formu vím, částku jsem neřekl
+    assert t(None, None) == ""
+
+
+def test_asked_salary_roundtrip(tmp_db):
+    from app import app
+
+    app_id = tmp_db.create_application(company="Acme")
+    c = app.test_client()
+    c.post(f"/tracker/{app_id}/edit",
+           data={"asked": "1", "asked_min": "90 000", "asked_max": "110000 Kč", "asked_hpp": "1",
+                 "asked_unit": "month"})
+    a = tmp_db.application(app_id)
+    assert (a["asked_min"], a["asked_max"], a["asked_ico"], a["asked_hpp"]) == (90000, 110000, 0, 1)
+    assert a["asked_unit"] == "month"
+
+    # jedna částka: horní mez zůstane prázdná, odškrtnutý checkbox se opravdu odškrtne
+    c.post(f"/tracker/{app_id}/edit",
+           data={"asked": "1", "asked_min": "1200", "asked_ico": "1", "asked_unit": "hour"})
+    a = tmp_db.application(app_id)
+    assert (a["asked_min"], a["asked_max"], a["asked_ico"], a["asked_hpp"]) == (1200, None, 1, 0)
+    assert tmp_db.with_progress(a)["asked"].replace("\u00a0", " ") == "1 200 Kč/h · IČO"
+
+    # nesmyslná jednotka z formuláře se zahodí, neuloží
+    c.post(f"/tracker/{app_id}/edit", data={"asked": "1", "asked_min": "1200", "asked_unit": "rok"})
+    assert tmp_db.application(app_id)["asked_unit"] == ""
+
+    # formulář bez platových polí (uložení dopisu) nesmí částku smazat
+    c.post(f"/tracker/{app_id}/edit", data={"cover_letter": "text"})
+    assert tmp_db.application(app_id)["asked_min"] == 1200
+
+
+def test_asked_salary_shows_at_job(tmp_db):
+    """Co jsem řekl, musí být vidět u inzerátu, ne jen v trackeru."""
+    from app import app
+
+    job_id = job(tmp_db)
+    app_id = tmp_db.create_application(job_id=job_id)
+    tmp_db.update_application(app_id, asked_min=90000, asked_max=110000, asked_hpp=1,
+                              asked_unit="month")
+    row = tmp_db.job(job_id)
+    assert (row["asked_min"], row["asked_max"], row["asked_unit"]) == (90000, 110000, "month")
+    c = app.test_client()
+    expected = "90\u00a0000–110\u00a0000\u00a0Kč/měs. · HPP"
+    assert expected in c.get(f"/jobs/{job_id}").text
+    assert expected in c.get("/?weak=1").text
+
+
+def test_migration_adds_salary_columns(tmp_path, monkeypatch):
+    """DB založená před platovým polem se musí doplnit, ne spadnout."""
+    import sqlite3
+    import config
+    from jobhunter import db
+
+    path = tmp_path / "stara.sqlite3"
+    monkeypatch.setattr(config, "DB_PATH", path)
+    db.init()
+    with sqlite3.connect(path) as c:  # simuluj starší schéma bez sloupců
+        for col in ("asked_min", "asked_max", "asked_ico", "asked_hpp", "asked_unit"):
+            c.execute(f"ALTER TABLE applications DROP COLUMN {col}")
+    db.init()
+    app_id = db.create_application(company="Acme")
+    db.update_application(app_id, asked_min=90000, asked_ico=1, asked_unit="month")
+    assert db.application(app_id)["asked_min"] == 90000
+    assert db.application(app_id)["asked_unit"] == "month"

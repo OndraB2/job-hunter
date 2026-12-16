@@ -94,6 +94,7 @@
       <p class="muted small">
         Osloveno {{ a.contacted_at }}{% if a.channel %} · {{ pipe.CHANNEL_LABELS[a.channel] }}{% endif %}
         {% if a.replied_at %}· odpověď za {{ a.reply_days|dny }}{% elif a.open %}· {{ a.days_waiting|dny }} bez odpovědi{% endif %}
+        {% if a.asked %}· řekl jsem <span class="salary">{{ a.asked }}</span>{% endif %}
         {% if a.next_step_at %}· <strong>další krok {{ a.next_step_at }}</strong>{% endif %}
         {% if a.cover_letter %}· <a href="{{ url_for('application_detail', app_id=a.id) }}#dopis">motivační dopis</a>{% endif %}
       </p>
@@ -129,6 +130,18 @@
     <label>Fáze<select name="stage">
       {% for st in pipe.ALL_STAGES %}<option value="{{ st }}">{{ pipe.LABELS[st] }}</option>{% endfor %}
     </select></label>
+    <input type="hidden" name="asked" value="1">
+    <label>Řekl jsem částku / od<input name="asked_min" inputmode="numeric" placeholder="90 000"></label>
+    <label>Do (jen u rozsahu)<input name="asked_max" inputmode="numeric" placeholder="110 000"></label>
+    <label>Za co<select name="asked_unit">
+      {% for u, label in pipe.UNIT_LABELS.items() %}
+        <option value="{{ u }}" >{{ label }}</option>
+      {% endfor %}
+    </select></label>
+    <div class="checks">
+      <label class="check"><input type="checkbox" name="asked_ico" value="1"> IČO</label>
+      <label class="check"><input type="checkbox" name="asked_hpp" value="1"> HPP</label>
+    </div>
     <label class="wide">Poznámka<input name="note" placeholder="komu jsem psal, co jsem poslal…"></label>
     <button type="submit">Přidat</button>
   </form>
